@@ -1,0 +1,17 @@
+name = "cantinho-das-amigas-api"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+workers_dev = true
+
+[vars]
+# APENAS a origem, sem /cantinho-das-amigas e sem barra final.
+APP_ORIGIN = "https://SEU-USUARIO.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cantinho-das-amigas"
+database_id = "00000000-0000-4000-8000-000000000000"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["*/15 * * * *"]
