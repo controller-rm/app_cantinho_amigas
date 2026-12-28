@@ -1,296 +1,110 @@
 "use strict";
-(() => {
-const A=window.Amigas, {$}=A;
-let device=A.storageGet("device");
-let session=A.storageGet("room");
-if(!device||!A.hexValid(device.token)||![1,2].includes(device.slot)){device=null;session=null;}
-if(session&&(!A.hexValid(session.room,32)||!A.hexValid(session.key)||session.slot!==device?.slot)){session=null;A.storageSet("room",null);}
-let room=null, cursor=0, events=[], polling=false, syncTimer=null, installPrompt=null, page="home", pendingInvite=null, sending=false, online=false;
-let pc=null, localStream=null, remoteStream=null, call=null, mic=true, cam=true, ringTimer=null, iceQueue=new Map();
-const ready=()=>!!device&&!!A.apiUrl();
-const other=()=>session?.role==="host"?room?.guest:room?.host;
-const nick=()=>device?.nickname||"";
-const txt=(id,value)=>{$(id).textContent=value;};
-const show=(id,on=true)=>{$(id).hidden=!on;};
-function setConn(on,msg){online=on;$("connection").classList.toggle("offline",!on);txt("connection-label",msg||(on?"Conectado":"Sem conexão"));}
-function saveDevice(v){device=v;const ok=A.storageSet("device",v);renderHome();return ok;}
-function saveRoom(v){session=v;A.storageSet("room",v);renderHome();}
-function tshort(n){return new Date(n).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});}
-function avatar(id,n){txt(id,(n||"♡").trim().slice(0,1).toUpperCase()||"♡");}
+const STORAGE="amigas-v3-device";
+let device=null,state=null,activeRoom=null,signalCursor=0,messageCursor=0,refreshing=false,msgBusy=false,lastHome="",lastPending="",autoCall=null,call=null,incoming=null,installPrompt=null,swReg=null;
+const roomKeys=new Map(),earlyCandidates=new Map();
+try{device=JSON.parse(localStorage.getItem(STORAGE)||"null");if(device&&(!device.token||!device.privateKey))device=null;}catch{}
+const auth=(action,data={})=>api(action,data,device?.token||"");
+function save(){localStorage.setItem(STORAGE,JSON.stringify(device));}
+function view(id){for(const x of ["login","pending","home","chat-view"])$(x).hidden=x!==id;}
+function net(online,msg){$("network").className="connection"+(online?"":" offline");$("network").textContent=msg||(online?"● Conectado":"Sem conexão");}
+function getRoom(id){return state?.rooms.find(r=>r.id===id);}
+function reset(message){endCall(false);clearIncoming();device=null;state=null;activeRoom=null;signalCursor=0;messageCursor=0;roomKeys.clear();earlyCandidates.clear();autoCall=null;lastHome="";lastPending="";localStorage.removeItem(STORAGE);view("login");net(true);if(message)showError("login-error",message);}
+function pendingView(){view("pending");$("check-code").textContent=device.checkCode;}
+async function pollPending(){if(!device?.request||device.profile)return;if(Date.now()>=device.expires){reset("O pedido expirou. Confira seu apelido com o responsável e tente novamente.");return;}try{const current=device;const p=await auth("request-status",{request:current.request});if(device!==current)return;if(p.status==="approved"){device.profile=p.profile;delete device.request;save();view("home");await refresh();toast("Prontinho! Seu cantinho está liberado.");}else if(p.status==="rejected"||p.status==="expired")reset("O pedido não foi autorizado. Peça ajuda ao responsável.");else{pendingView();net(true);}}catch(e){net(false);}}
+$("login-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;showError("login-error",null);try{if(!window.isSecureContext||!crypto.subtle)throw Error("Abra o link HTTPS do aplicativo.");const ident=await makeIdentity();const r=await api("request-access",{nickname:$("nickname").value,...{token:ident.token,publicKey:ident.publicKey}});device={...ident,...r};save();pendingView();net(true);}catch(e){showError("login-error",e);}finally{b.disabled=false;}});
+$("cancel-pending").onclick=()=>reset();
+$("exit").onclick=async()=>{if(confirm("Sair deste aparelho? Para entrar novamente, um responsável precisará autorizar o aparelho.")){try{await auth("push-remove");const sub=await swReg?.pushManager?.getSubscription();await sub?.unsubscribe();}catch{}reset();}};
+function handleError(e){if(e.status===401){reset(e.message);return;}if(e.status===410&&activeRoom){activeRoom=null;endCall(false);view("home");lastHome="";}toast(e.message);}
+function initialAvatar(name,cls="avatar purple"){return el("div",cls,initials(name));}
 function renderHome(){
-  $("welcome").replaceChildren(document.createTextNode(nick()?"Oi, "+nick()+"! ":"Oi! "),Object.assign(document.createElement("span"),{textContent:"✳"}));
-  txt("profile-name",nick()||"Meu aparelho");txt("profile-status",device?"Aparelho "+device.slot+" autorizado":"Aguardando ativação");avatar("profile-avatar",nick());
-  show("config-alert",!A.apiUrl());show("activate-alert",!!A.apiUrl()&&!device);show("active-room-card",!!session);
-  txt("hero-create",session?"Abrir minha sala":device?"＋ Criar uma sala":"🔒 Ativar meu aparelho");
-  txt("active-room-status",room?.approved?"Conversa disponível":"Aguardando amiga");
+ if(!state)return;const signature=JSON.stringify([state.profile,state.contacts,state.rooms.map(r=>[r.id,r.status,r.unread,r.other_online,r.other_name,r.invite_kind,r.from_id])]);if(signature===lastHome)return;lastHome=signature;
+ $("my-name").textContent=state.profile.nickname;$("my-avatar").textContent=initials(state.profile.nickname);
+ const invites=$("invite-list");invites.replaceChildren();const incomingRooms=state.rooms.filter(r=>r.status==="pending"&&r.to_id===state.profile.id);
+ $("invitations").hidden=!incomingRooms.length;
+ for(const r of incomingRooms){const row=el("div","v3-card v3-contact"),info=el("div","grow"),actions=el("div","v3-actions");info.append(el("strong","",r.other_name),el("p","small",r.invite_kind==="video"?"Quer falar com você por vídeo!":"Quer conversar com você!"));actions.append(button("Agora não","ghost",()=>closeRoom(r.id)),button("Aceitar","primary",()=>acceptRoom(r.id)));row.append(initialAvatar(r.other_name,"avatar pink"),info,actions);invites.append(row);}
+ const list=$("contacts");list.replaceChildren();$("contact-empty").hidden=!!state.contacts.length;
+ for(const c of state.contacts){const r=state.rooms.find(r=>r.other_id===c.id),row=el("div","v3-card v3-contact"),info=el("div","grow"),actions=el("div","v3-actions"),name=el("strong","",c.nickname);if(r?.unread)name.append(el("span","v3-unread",String(r.unread)));
+ const status=!c.linked?"Aguardando autorização":r?.status==="pending"?(r.to_id===state.profile.id?"Quer conversar com você":"Aguardando sua amiguinha aceitar…"):c.online?"● Online agora":"○ Offline";
+ info.append(name,el("p",c.online?"small device-on":"small",status));row.append(initialAvatar(c.nickname),info);
+ if(r?.status==="pending"){if(r.from_id===state.profile.id)actions.append(button("Cancelar","ghost",()=>closeRoom(r.id)));else actions.append(button("Aceitar","primary",()=>acceptRoom(r.id)));}
+ else actions.append(button("💬 Mensagem","secondary",()=>invite(c.id,"chat"),!c.linked),button("📹 Vídeo","primary",()=>invite(c.id,"video"),!c.linked));
+ row.append(actions);list.append(row);}
 }
-function navigate(target){
-  if(target==="room"&&!session){if(!ensureDevice())return;openCreate();return;}
-  page=target;show("home",target==="home");show("room",target==="room");
-  document.querySelectorAll("[data-go]").forEach(x=>x.classList.toggle("active",x.dataset.go===target));
-  if(target==="room"){renderRoom();scrollBottom();}else renderHome();
+async function invite(contact,kind){
+ const r=await auth("invite",{contact,kind});if(kind==="video"&&r.status==="pending"&&!r.incoming)autoCall=r.room;
+ await refresh(true);
+ if(r.status==="open"){openChat(r.room);if(kind==="video")await startCall(r.room);}
+ else if(r.incoming){toast("Sua amiguinha já enviou um convite. Toque em Aceitar.");}else toast("Convite enviado! Aguarde sua amiguinha aceitar.");
 }
-function showToast(text){A.toast(text);}
-function ensureDevice(){if(!A.apiUrl()){showToast("Configure o servidor na área dos responsáveis.");return false;}if(!device){A.show("activate-dialog");return false;}return true;}
-function openCreate(){if(session){navigate("room");return;}if(!ensureDevice())return;$("create-nickname").value=nick();A.error($("create-form"),"");A.show("create-dialog");}
-function openJoin(raw){
-  if(raw)$("room-invite").value=raw;
-  if(!ensureDevice()){if(raw)pendingInvite=raw;return;}
-  if(session){const parsed=A.readFragment(raw);if(parsed?.room===session.room){A.clearHash();navigate("room");return;}showToast("Já existe uma sala neste aparelho. Encerre-a primeiro.");return;}
-  $("join-nickname").value=nick();A.error($("join-form"),"");A.show("join-dialog");
+async function acceptRoom(id){const r=getRoom(id);await auth("accept",{room:id});await refresh(true);openChat(id);if(r?.invite_kind==="video")toast("Convite aceito! Aguarde o início da chamada.");}
+async function closeRoom(id){await auth("close",{room:id});if(autoCall===id)autoCall=null;if(call?.room===id)endCall(false);if(activeRoom===id){activeRoom=null;view("home");}await refresh(true);}
+function openChat(id){const r=getRoom(id);if(!r||r.status!=="open")return;if(activeRoom!==id){activeRoom=id;messageCursor=0;$("message-list").replaceChildren();$("empty-chat").hidden=false;}view("chat-view");$("chat-name").textContent=r.other_name;$("chat-avatar").textContent=initials(r.other_name);$("chat-status").textContent=r.other_online?"Online agora":"Offline";pollMessages();}
+$("back").onclick=()=>{activeRoom=null;view("home");lastHome="";renderHome();};
+$("close-room").onclick=async()=>{if(activeRoom&&confirm("Encerrar esta conversa? As mensagens serão apagadas."))try{await closeRoom(activeRoom);}catch(e){handleError(e);}};
+async function keyFor(id){const r=getRoom(id);if(!r?.other_key||!device?.privateKey)throw Error("A conversa não está disponível.");if(!roomKeys.has(id))roomKeys.set(id,roomKey(device.privateKey,r.other_key,id));return roomKeys.get(id);}
+async function send(id,kind,value,notify=false){const key=await keyFor(id);const body=await encrypt(key,id,device.profile.id,kind,value);return auth("send",{room:id,kind,body,notify});}
+async function pollMessages(){const id=activeRoom;if(!id||msgBusy||document.hidden)return;msgBusy=true;try{const r=await auth("messages",{room:id,cursor:messageCursor});if(activeRoom!==id)return;for(const e of r.events){if(activeRoom!==id)return;const val=await decrypt(await keyFor(id),id,e.sender_id,"message",e.body).catch(()=>null);if(activeRoom!==id)return;messageCursor=Math.max(messageCursor,e.id);if(!val||typeof val.text!=="string")continue;const row=el("div","message-row"+(e.sender_id===device.profile.id?" mine":"")),bubble=el("div","message-bubble");bubble.append(el("p","",val.text),el("small","",new Date(e.created_at).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})));row.append(bubble);$("message-list").append(row);$("empty-chat").hidden=true;}if(r.events.length)$("messages").scrollTop=$("messages").scrollHeight;}catch(e){handleError(e);}finally{msgBusy=false;}}
+$("composer").onsubmit=async e=>{e.preventDefault();const id=activeRoom,text=$("message").value.trim(),b=e.target.querySelector("button");if(!id||!text)return;b.disabled=true;try{await send(id,"message",{text});$("message").value="";await pollMessages();}catch(e){handleError(e);}finally{b.disabled=false;}};
+async function refresh(force=false){
+ if(!device?.profile)return;if(refreshing){if(force){await new Promise(r=>setTimeout(r,300));return refresh(force);}return;}refreshing=true;
+ try{
+  const s=await auth("state",{signalCursor});if(!device?.profile)return;state=s;device.profile=s.profile;net(true);showError("home-error",null);renderHome();
+  if(activeRoom){const r=getRoom(activeRoom);if(!r){activeRoom=null;view("home");toast("A conversa foi encerrada.");}else{$("chat-status").textContent=r.other_online?"Online agora":"Offline";}}
+  if(call&&!getRoom(call.room))endCall(false);
+  if(incoming&&!getRoom(incoming.room))clearIncoming();
+  for(const e of s.signals){signalCursor=Math.max(signalCursor,e.id);try{const data=await decrypt(await keyFor(e.room_id),e.room_id,e.sender_id,"signal",e.body);await handleSignal(e.room_id,data,e.created_at);}catch{}}
+  if(autoCall){const r=getRoom(autoCall);if(!r){autoCall=null;}else if(r.status==="open"&&!call&&!incoming){const id=autoCall;autoCall=null;openChat(id);startCall(id).catch(handleError);}}
+  if(activeRoom)pollMessages();
+ }catch(e){net(false);if(e.status===401)reset(e.message);else if(!state)showError("home-error",e);}
+ finally{refreshing=false;}
 }
-function inviteLink(){return session?.invite?A.base()+"#sala="+[session.room,session.invite,session.key].join("."):"";}
-function openInvite(){const link=inviteLink();if(!link){showToast("Somente quem criou a sala pode enviar o convite.");return;}$("invite-output").value=link;A.show("invite-dialog");}
-function resetRoom(msg){
-  stopCall(false);A.close("invite-dialog");A.close("close-dialog");room=null;events=[];cursor=0;saveRoom(null);$("message-list").replaceChildren();$("message-input").value="";navigate("home");
-  if(msg)showToast(msg);
+// Cada parte de uma chamada é vinculada a um identificador aleatório.
+const signal=(id,data,notify=false)=>send(id,"signal",data,notify);
+async function prepareCall(room,callId){
+ if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error("Este navegador não permite videochamadas. Abra o aplicativo em HTTPS.");
+ if(call||incoming)throw Error("Já existe uma chamada ou convite em andamento.");
+ const c={room,id:callId,pc:null,stream:null,queued:earlyCandidates.get(callId)||[],outbox:[],ready:false,ending:false,timer:null};earlyCandidates.delete(callId);call=c;
+ $("call-name").textContent=getRoom(room)?.other_name||"Amiguinha";$("call-status").textContent="Preparando câmera…";$("call-warning").textContent="";$("call-placeholder").hidden=false;$("remote-video").srcObject=null;$("local-video").srcObject=null;for(const n of ["mic","camera"]){$(n).classList.remove("muted");$(n).setAttribute("aria-pressed","false");}if(!$("call-dialog").open)$("call-dialog").showModal();
+ try{
+  c.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:true});if(call!==c){c.stream.getTracks().forEach(t=>t.stop());throw Error("Chamada encerrada.");}$("local-video").srcObject=c.stream;
+  const ice=await auth("ice",{room});if(call!==c)throw Error("Chamada encerrada.");$("call-warning").textContent=ice.relay?"":"Se não conectar, tente outra rede Wi-Fi. Algumas redes precisam de TURN.";
+  const pc=new RTCPeerConnection({iceServers:ice.iceServers});c.pc=pc;c.stream.getTracks().forEach(t=>pc.addTrack(t,c.stream));pc.ontrack=e=>{if(call!==c)return;$("remote-video").srcObject=e.streams[0]||new MediaStream([e.track]);$("remote-video").play().catch(()=>{});$("call-placeholder").hidden=true;};
+  pc.onicecandidate=e=>{if(!e.candidate||call!==c)return;const data={type:"ice",callId:c.id,candidate:e.candidate.toJSON()};if(!c.ready)c.outbox.push(data);else signal(room,data).catch(()=>{});};
+  pc.onconnectionstatechange=()=>{if(call!==c)return;const st=pc.connectionState;if(st==="connected"){clearTimeout(c.timer);$("call-status").textContent="Em chamada";}else if(st==="failed"){toast("Não foi possível conectar a chamada. Tente outra rede.");endCall(true);}else if(st==="disconnected")$("call-status").textContent="Reconectando…";};
+  c.timer=setTimeout(()=>{if(call===c&&pc.connectionState!=="connected"){toast("A chamada não conectou a tempo.");endCall(true);}},65000);
+  return c;
+ }catch(e){if(call===c)endCall(false);throw Error(e.name==="NotAllowedError"?"Permita o uso da câmera e do microfone para fazer a chamada.":e.message||"Não foi possível ligar a câmera.");}
 }
-async function revokeLocal(msg){resetRoom();saveDevice(null);A.storageSet("activation-attempt",null);if(msg)showToast(msg);}
-async function deviceStatus(){if(!ready())return;try{const out=await A.api("device-status",{},device.token);if(out.slot!==device.slot)throw Object.assign(Error("Acesso revogado."),{status:401});setConn(true);}catch(e){if(e.status===401)await revokeLocal(e.message);else setConn(false);}}
-function renderRoom(){
-  if(!session)return;
-  const approved=!!room?.approved, host=session.role==="host";
-  const otherNickname=other()||"Sua amiga";
-  txt("room-state",approved?"Privada · 2 participantes":"Privada · aguardando entrada");
-  txt("other-name",otherNickname);avatar("other-avatar",otherNickname);
-  $("other-dot").classList.toggle("online",!!room?.otherOnline);
-  txt("other-state",room?.otherOnline?"Online":approved?"Offline":"Aguardando entrada");
-  txt("me-name",nick()||"Você");avatar("me-avatar",nick());txt("guest-name",otherNickname);avatar("guest-avatar",otherNickname);
-  txt("guest-info",approved?"Participante autorizada":room?.guest?"Aguardando aprovação":"Aguardando convite");
-  show("details-invite",host&&!approved);show("wait-invite",host&&!room?.guest);
-  show("wait-view",!approved&&!(host&&room?.guest));
-  txt("wait-title",host?"Sua sala está pronta!":"Aguardando aprovação");
-  txt("wait-text",host?"Compartilhe o convite com sua amiga.":"Sua amiga precisa confirmar sua entrada.");
-  show("approval-view",host&&!!room?.guest&&!approved);
-  txt("pending-name",(room?.guest||"Sua amiga")+" está pedindo para entrar.");avatar("pending-avatar",room?.guest);
-  show("empty-view",approved&&events.filter(e=>e.kind==="message").length===0);show("message-list",approved);
-  $("message-input").disabled=!approved||sending;$("emoji-toggle").disabled=!approved;$("send-button").disabled=!approved||sending||!$("message-input").value.trim();
-  $("start-call").disabled=!approved||!room?.otherOnline||!!call;
-  txt("expiry-time",room?.expires?"Válida até "+new Date(room.expires).toLocaleString("pt-BR"):"");
+async function flushOut(c){c.ready=true;for(const d of c.outbox.splice(0))await signal(c.room,d).catch(()=>{});}
+async function flushIn(c){if(!c.pc?.remoteDescription)return;for(const d of c.queued.splice(0))await c.pc.addIceCandidate(d).catch(()=>{});}
+async function startCall(room){const c=await prepareCall(room,randomHex(16));try{await c.pc.setLocalDescription(await c.pc.createOffer());await signal(room,{type:"offer",callId:c.id,sdp:c.pc.localDescription.toJSON()},true);$("call-status").textContent="Chamando…";await flushOut(c);}catch(e){endCall(false);throw e;}}
+function clearIncoming(){incoming=null;if($("incoming").open)$("incoming").close();}
+async function handleSignal(room,d,created){
+ if(!d||!/^[a-f0-9]{32}$/.test(d.callId||""))return;
+ if(d.type==="offer"){
+  if(Date.now()-created>65000)return;
+  if(call||incoming){await signal(room,{type:"busy",callId:d.callId}).catch(()=>{});return;}
+  incoming={room,id:d.callId,sdp:d.sdp,created};$("incoming-title").textContent=(getRoom(room)?.other_name||"Sua amiguinha")+" está chamando!";$("incoming").showModal();setTimeout(()=>{if(incoming?.id===d.callId)clearIncoming();},Math.max(0,65000-(Date.now()-created)));
+ }else if(d.type==="ice"&&d.candidate){
+  if(call?.id===d.callId&&call.room===room){call.queued.push(d.candidate);await flushIn(call);}else if(incoming?.id===d.callId||!call){if(!earlyCandidates.has(d.callId)){if(earlyCandidates.size>=12)earlyCandidates.delete(earlyCandidates.keys().next().value);earlyCandidates.set(d.callId,[]);setTimeout(()=>earlyCandidates.delete(d.callId),90000);}const q=earlyCandidates.get(d.callId);if(q.length<100)q.push(d.candidate);}
+ }else if(d.type==="answer"&&call?.id===d.callId&&call.room===room&&call.pc){await call.pc.setRemoteDescription(d.sdp);await flushIn(call);$("call-status").textContent="Conectando…";}
+ else if(["bye","busy","decline"].includes(d.type)){
+  if(incoming?.id===d.callId&&incoming.room===room)clearIncoming();
+  if(call?.id===d.callId&&call.room===room){endCall(false);toast(d.type==="busy"?"Sua amiga está ocupada.":d.type==="decline"?"Sua amiga não pôde atender.":"Chamada encerrada.");}
+ }
 }
-function scrollBottom(){const el=$("messages");el.scrollTop=el.scrollHeight;}
-function appendMessage(msg){const mine=msg.sender===device?.slot;const row=document.createElement("div");row.className="message-row "+(mine?"mine":"theirs");const bubble=document.createElement("div");bubble.className="message-bubble";const p=document.createElement("p");p.textContent=msg.text;const when=document.createElement("small");when.textContent=tshort(msg.created_at)+(mine?" ✓":"");bubble.append(p,when);row.append(bubble);$("message-list").append(row);}
-async function sync(){
-  if(!session||!ready()||polling)return;
-  polling=true;const s=session, dev=device;
-  try{
-    const response=await A.api("poll",{room:s.room,cursor},dev.token);
-    if(session?.room!==s.room||device?.token!==dev.token)return;
-    session.role=response.role;room=response.room;setConn(true);
-    if(call?.mode==="active"&&!room.otherOnline){stopCall(true);showToast("Sua amiga ficou offline. A chamada foi encerrada.");}
-    let changed=false;
-    for(const item of response.events){
-      cursor=Math.max(cursor,item.id);
-      try{
-        const clear=await A.open(s.key,item.body,s.room+"|"+item.sender+"|"+item.kind);
-        if(session?.room!==s.room)break;
-        if(item.kind==="message"&&typeof clear.text==="string"&&!events.some(x=>x.id===item.id)){
-          const message={...item,text:clear.text.slice(0,1000)};events.push(message);appendMessage(message);changed=true;
-        }else if(item.kind==="signal"&&item.sender!==dev.slot&&Date.now()-item.created_at<90000)await handleSignal(clear);
-      }catch{ /* Cifra inválida ou sinal antigo: não exibir conteúdo. */ }
-    }
-    renderRoom();renderHome();if(changed)scrollBottom();
-    if(response.events.length===150)queueMicrotask(()=>sync());
-  }catch(e){if(session?.room!==s.room)return;if(e.status===401){await revokeLocal(e.message);}else if(e.status===410||e.status===403){resetRoom(e.message);}else{setConn(false);}}
-  finally{polling=false;}
-}
-async function sendEvent(kind,payload){
-  if(!session||!device||!room?.approved)throw Error("A sala precisa estar aprovada.");
-  const s=session,d=device;
-  const body=await A.seal(s.key,payload,s.room+"|"+d.slot+"|"+kind);
-  await A.api("send",{room:s.room,kind,body},d.token);
-}
-async function roomOp(action,extras={}){
-  if(!session||!device)throw Error("Sala indisponível.");
-  return A.api(action,{room:session.room,...extras},device.token);
-}
-function beginRoom(s){
-  cursor=0;events=[];room=null;$("message-list").replaceChildren();saveRoom({...s,slot:device.slot});navigate("room");sync();
-}
-async function activate(e){
-  e.preventDefault();const f=e.currentTarget;A.error(f,"");
-  const parsed=A.readFragment($("activation-code").value);
-  const nickname=$("activate-nickname").value.trim();
-  if(!parsed||parsed.type!=="activate"||!nickname){A.error(f,"Informe seu apelido e o convite de ativação.");return;}
-  if(device){A.error(f,"Este aparelho já está autorizado.");return;}
-  const stored=A.storageGet("activation-attempt");
-  const token=stored?.token&&A.hexValid(stored.token)?stored.token:A.rand();
-  A.storageSet("activation-attempt",{token});
-  A.busy(f,true);
-  try{const out=await A.api("enroll",{code:parsed.code,token});if(!saveDevice({slot:out.slot,token,nickname})){showToast("Não foi possível salvar o acesso. Ative pelo navegador normal ou peça novo convite.");}A.storageSet("activation-attempt",null);A.close("activate-dialog");A.clearHash();setConn(true);showToast("Aparelho autorizado!");if(pendingInvite){const val=pendingInvite;pendingInvite=null;openJoin(val);}}
-  catch(err){A.error(f,err.message);}
-  finally{A.busy(f,false);}
-}
-async function create(e){
-  e.preventDefault();if(!ensureDevice())return;const f=e.currentTarget;A.error(f,"");A.busy(f,true);
-  try{
-    const nickname=$("create-nickname").value.trim();if(!nickname)throw Error("Escolha um apelido.");
-    const invitation=A.rand(),key=A.rand();
-    const out=await A.api("create",{nickname,invite:invitation},device.token);
-    saveDevice({...device,nickname});beginRoom({room:out.id,key,invite:invitation,role:"host"});room={host:nickname,guest:null,approved:false,expires:out.expires,otherOnline:false};renderRoom();A.close("create-dialog");openInvite();
-  }catch(err){A.error(f,err.message);if(err.status===401)await revokeLocal(err.message);}
-  finally{A.busy(f,false);}
-}
-async function join(e){
-  e.preventDefault();if(!ensureDevice())return;const f=e.currentTarget;A.error(f,"");A.busy(f,true);
-  try{
-    const val=A.readFragment($("room-invite").value),nickname=$("join-nickname").value.trim();
-    if(!val||val.type!=="room"||!nickname)throw Error("Informe seu apelido e o convite de sala.");
-    if(session)throw Error("Encerre a sala atual antes de entrar em outra.");
-    await A.api("join",{room:val.room,invite:val.invite,nickname},device.token);
-    saveDevice({...device,nickname});beginRoom({room:val.room,key:val.key,role:"guest"});A.clearHash();A.close("join-dialog");showToast("Pedido de entrada enviado!");
-  }catch(err){A.error(f,err.message);if(err.status===401)await revokeLocal(err.message);}
-  finally{A.busy(f,false);}
-}
-async function message(e){
-  e.preventDefault();const input=$("message-input"),v=input.value.trim();
-  if(!v||sending||!room?.approved)return;sending=true;renderRoom();
-  try{await sendEvent("message",{text:v});input.value="";show("emoji-picker",false);await sync();}
-  catch(err){showToast(err.message);}
-  finally{sending=false;renderRoom();input.focus();}
-}
-async function approve(){try{await roomOp("approve");await sync();showToast("Entrada aprovada!");}catch(e){showToast(e.message);}}
-async function reject(){
-  try{const invitation=A.rand(),key=A.rand();await roomOp("reject",{invite:invitation});saveRoom({...session,invite:invitation,key});cursor=0;events=[];await sync();showToast("Entrada recusada. Um novo convite foi criado.");}
-  catch(e){showToast(e.message);}
-}
-function closeConfirm(){const pending=session?.role==="guest"&&!room?.approved;txt("close-title",pending?"Cancelar sua entrada?":"Encerrar a sala?");txt("close-text",pending?"Seu pedido será cancelado, mas a sala da amiga continuará aberta.":"As duas sairão da sala e as mensagens serão excluídas.");A.show("close-dialog");}
-async function closeRoom(){try{const out=await roomOp("close");resetRoom(out.withdrawn?"Pedido cancelado.":"Sala encerrada. Histórico excluído.");}catch(e){if(e.status===410)resetRoom(e.message);else showToast(e.message);}}
-async function install(){if(installPrompt){try{await installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;}catch{A.show("install-dialog");}}else A.show("install-dialog");}
-
-// Videochamada direta WebRTC. Câmera e microfone somente após ação da participante.
-function displayCall(){
-  if(!call)return;
-  const incoming=call.mode==="incoming",active=call.mode==="active";
-  show("incoming-panel",incoming);show("video-panel",!incoming);show("remote-placeholder",!remoteStream);
-  avatar("incoming-avatar",other());avatar("call-avatar",other());txt("incoming-name",(other()||"Sua amiga")+" está ligando!");txt("call-name",other()||"Sua amiga");
-  txt("call-status",active?"Em chamada":incoming?"Chamada recebida":call.mode==="calling"?"Chamando...":"Conectando...");
-  txt("call-message",call.mode==="calling"?"Aguardando sua amiga atender...":"Conectando o vídeo...");
-  show("camera-off",!cam);$("microphone-toggle").classList.toggle("muted",!mic);$("camera-toggle").classList.toggle("muted",!cam);
-  $("microphone-toggle").setAttribute("aria-pressed",String(!mic));$("camera-toggle").setAttribute("aria-pressed",String(!cam));
-  A.show("video-dialog");renderRoom();
-}
-function startRing(id){clearTimeout(ringTimer);ringTimer=setTimeout(()=>{if(call?.id===id&&call.mode!=="active"){stopCall(true);showToast("A chamada não foi conectada. Tente novamente.");}},65000);}
-function stopMedia(){
-  clearTimeout(ringTimer);
-  if(pc){pc.onconnectionstatechange=null;pc.oniceconnectionstatechange=null;pc.onicecandidate=null;pc.ontrack=null;pc.close();pc=null;}
-  localStream?.getTracks().forEach(t=>t.stop());
-  remoteStream?.getTracks().forEach(t=>t.stop());
-  localStream=null;remoteStream=null;$("local-video").srcObject=null;$("remote-video").srcObject=null;mic=true;cam=true;iceQueue.clear();show("call-warning",false);
-}
-async function stopCall(notify=true){
-  const id=call?.id;call=null;stopMedia();A.close("video-dialog");renderRoom();
-  if(id&&notify){try{await sendEvent("signal",{type:"end",id});}catch{}}
-}
-async function addIce(id,p){const list=iceQueue.get(id)||[];iceQueue.delete(id);for(const item of list){try{await p.addIceCandidate(item);}catch{}}}
-function queueIce(id,candidate){if(!iceQueue.has(id)){if(iceQueue.size>=8)iceQueue.delete(iceQueue.keys().next().value);iceQueue.set(id,[]);}const list=iceQueue.get(id);if(list.length<100)list.push(candidate);}
-async function makePeer(id){
-  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error("Use Chrome ou Safari atualizado, em HTTPS, e permita câmera e microfone.");
-  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:true});
-  if(call?.id!==id){stream.getTracks().forEach(t=>t.stop());throw Error("Chamada encerrada.");}
-  localStream=stream;$("local-video").srcObject=stream;$("local-video").play().catch(()=>{});
-  let ice;
-  try{ice=await roomOp("ice");}catch{ice={iceServers:[{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:stun.l.google.com:19302"}],relay:false};}
-  if(call?.id!==id){stream.getTracks().forEach(t=>t.stop());throw Error("Chamada encerrada.");}
-  if(ice.warning){txt("call-warning",ice.warning);show("call-warning");}
-  const p=new RTCPeerConnection({iceServers:ice.iceServers});
-  pc=p;stream.getTracks().forEach(t=>p.addTrack(t,stream));
-  p.onicecandidate=e=>{if(e.candidate&&call?.id===id)sendEvent("signal",{type:"ice",id,candidate:e.candidate.toJSON()}).catch(()=>{});};
-  p.ontrack=e=>{if(pc!==p)return;remoteStream=e.streams[0]||new MediaStream([e.track]);$("remote-video").srcObject=remoteStream;displayCall();$("remote-video").play().catch(()=>{txt("call-warning","Toque no vídeo para ativar a reprodução de áudio.");show("call-warning");});};
-  const state=()=>{if(pc!==p||call?.id!==id)return;if(p.connectionState==="connected"||["connected","completed"].includes(p.iceConnectionState)){clearTimeout(ringTimer);call.mode="active";displayCall();}if(p.connectionState==="failed"||p.iceConnectionState==="failed"){stopCall(true);showToast("Não foi possível conectar nessa rede. Pode ser necessário configurar TURN.");}};
-  p.onconnectionstatechange=state;p.oniceconnectionstatechange=state;return p;
-}
-async function startCall(){
-  if(call||!room?.approved||!room.otherOnline)return;
-  const id=A.rand(16);call={id,mode:"calling"};displayCall();startRing(id);
-  try{const p=await makePeer(id);const offer=await p.createOffer();await p.setLocalDescription(offer);if(call?.id!==id)return;await sendEvent("signal",{type:"offer",id,offer:p.localDescription.toJSON()});}
-  catch(e){if(call?.id===id){stopCall(false);showToast(e.name==="NotAllowedError"?"Permita o acesso à câmera e ao microfone.":e.message);}}
-}
-async function acceptCall(){
-  if(call?.mode!=="incoming")return;const {id,offer}=call;call.mode="connecting";displayCall();startRing(id);
-  try{const p=await makePeer(id);await p.setRemoteDescription(offer);await addIce(id,p);const answer=await p.createAnswer();await p.setLocalDescription(answer);if(call?.id!==id)return;await sendEvent("signal",{type:"answer",id,answer:p.localDescription.toJSON()});}
-  catch(e){if(call?.id===id){stopCall(true);showToast(e.name==="NotAllowedError"?"Permita o acesso à câmera e ao microfone.":e.message);}}
-}
-async function handleSignal(v){
-  if(!v||!A.hexValid(v.id,32))return;
-  if(v.type==="offer"&&v.offer?.type==="offer"){
-    if(call){
-      if(call.id===v.id)return;
-      // Desempate de chamadas simultâneas: apenas o slot 1 mantém a chamada de saída.
-      if(call.mode==="calling"&&device.slot===2){await stopCall(false);}
-      else{await sendEvent("signal",{type:"end",id:v.id});return;}
-    }
-    call={id:v.id,mode:"incoming",offer:v.offer};displayCall();startRing(v.id);return;
-  }
-  if(v.type==="ice"&&v.candidate){
-    if(pc&&call?.id===v.id&&pc.remoteDescription){try{await pc.addIceCandidate(v.candidate);}catch{}}
-    else queueIce(v.id,v.candidate);return;
-  }
-  if(call?.id!==v.id)return;
-  if(v.type==="answer"&&v.answer?.type==="answer"&&pc?.signalingState==="have-local-offer"){
-    await pc.setRemoteDescription(v.answer);await addIce(v.id,pc);if(call?.mode!=="active"){call.mode="connecting";displayCall();}return;
-  }
-  if(v.type==="end"){stopCall(false);showToast("Chamada encerrada.");}
-}
-function toggleMic(){if(!localStream)return;mic=!mic;localStream.getAudioTracks().forEach(t=>t.enabled=mic);displayCall();}
-function toggleCamera(){if(!localStream)return;cam=!cam;localStream.getVideoTracks().forEach(t=>t.enabled=cam);displayCall();}
-function handleHash(){
-  if(!location.hash)return;
-  const raw=location.hash.slice(1),value=A.readFragment(raw);
-  if(!value){showToast("Convite inválido.");return;}
-  // Retira os segredos do endereço após ler o fragmento.
-  A.clearHash();
-  if(value.type==="activate"){
-    if(device){showToast("Este aparelho já está autorizado.");return;}
-    $("activation-code").value=value.code;$("activate-nickname").value="";A.show("activate-dialog");
-  }else openJoin(raw);
-}
-function setup(){
-  const emojis=["💜","😊","😂","✨","🌸","🫶","🎉","🌈","🥰","👋"];
-  for(const emoji of emojis){const b=document.createElement("button");b.type="button";b.textContent=emoji;b.addEventListener("click",()=>{$("message-input").value=($("message-input").value+emoji).slice(0,1000);renderRoom();$("message-input").focus();});$("emoji-picker").append(b);}
-  document.addEventListener("click",async e=>{
-    const go=e.target.closest("[data-go]");if(go){navigate(go.dataset.go);return;}
-    const b=e.target.closest("[data-action]");if(!b||b.disabled)return;
-    try{
-      switch(b.dataset.action){
-        case "create":openCreate();break;
-        case "activate":A.show("activate-dialog");break;
-        case "join":openJoin();break;
-        case "invite":openInvite();break;
-        case "install":await install();break;
-        case "help":A.show("help-dialog");break;
-        case "close":closeConfirm();break;
-        case "close-confirm":await closeRoom();break;
-        case "approve":await approve();break;
-        case "reject":await reject();break;
-        case "copy-invite":await A.copy(inviteLink());showToast("Convite copiado.");break;
-        case "share-invite":if(await A.share(inviteLink(),"Vem conversar comigo!")==="copied")showToast("Convite copiado. Cole no WhatsApp.");break;
-        case "emoji":show("emoji-picker",$("emoji-picker").hidden);break;
-        case "call":await startCall();break;
-        case "hangup":await stopCall(true);break;
-        case "accept-call":await acceptCall();break;
-        case "toggle-mic":toggleMic();break;
-        case "toggle-camera":toggleCamera();break;
-      }
-    }catch(err){showToast(err.message);}
-  });
-  $("quick-hi").addEventListener("click",()=>{$("message-input").value="Oi, amiga! 💜";renderRoom();$("message-input").focus();});
-  $("message-input").addEventListener("input",renderRoom);
-  $("activate-form").addEventListener("submit",activate);$("create-form").addEventListener("submit",create);$("join-form").addEventListener("submit",join);$("message-form").addEventListener("submit",message);
-  $("video-dialog").addEventListener("cancel",e=>{e.preventDefault();stopCall(true);});
-  $("remote-video").addEventListener("click",()=>$("remote-video").play().then(()=>show("call-warning",false)).catch(()=>{}));
-  window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;});
-  window.addEventListener("offline",()=>setConn(false));window.addEventListener("online",()=>{deviceStatus();sync();});
-  window.addEventListener("hashchange",handleHash);
-  window.addEventListener("pagehide",()=>{stopCall(false);});
-  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){deviceStatus();sync();}else if(call){stopCall(true);}});
-  if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("./sw.js").catch(()=>{});
-  renderHome();
-  if(!A.apiUrl())setConn(false,"Servidor não configurado");else if(!device)setConn(false,"Aguardando ativação");else deviceStatus();
-  if(session&&ready()){navigate("room");sync();}
-  handleHash();
-  syncTimer=setInterval(()=>{if(session&&ready()&&document.visibilityState==="visible")sync();},2500);
-  setInterval(()=>{if(ready()&&!session&&document.visibilityState==="visible")deviceStatus();},20000);
-}
-setup();
-})();
+$("accept-call").onclick=async()=>{const i=incoming;if(!i)return;clearIncoming();openChat(i.room);try{const c=await prepareCall(i.room,i.id);await c.pc.setRemoteDescription(i.sdp);await flushIn(c);await c.pc.setLocalDescription(await c.pc.createAnswer());await signal(i.room,{type:"answer",callId:c.id,sdp:c.pc.localDescription.toJSON()});$("call-status").textContent="Conectando…";await flushOut(c);}catch(e){endCall(false);signal(i.room,{type:"decline",callId:i.id}).catch(()=>{});handleError(e);}};
+$("decline-call").onclick=()=>{const i=incoming;clearIncoming();if(i)signal(i.room,{type:"decline",callId:i.id}).catch(()=>{});};
+function endCall(notify=true){const c=call;call=null;if(!c)return;clearTimeout(c.timer);c.pc?.close();c.stream?.getTracks().forEach(t=>t.stop());$("local-video").srcObject=null;$("remote-video").srcObject=null;if($("call-dialog").open)$("call-dialog").close();if(notify)signal(c.room,{type:"bye",callId:c.id}).catch(()=>{});}
+$("hangup").onclick=()=>endCall(true);$("video").onclick=()=>{if(activeRoom)startCall(activeRoom).catch(handleError);};
+for(const [id,kind] of [["mic","audio"],["camera","video"]])$(id).onclick=()=>{const tracks=call?.stream?.getTracks().filter(t=>t.kind===kind);if(!tracks?.length)return;const on=!tracks[0].enabled;tracks.forEach(t=>t.enabled=on);$(id).classList.toggle("muted",!on);$(id).setAttribute("aria-pressed",String(!on));};
+$("incoming").addEventListener("cancel",e=>{e.preventDefault();$("decline-call").click();});$("call-dialog").addEventListener("cancel",e=>{e.preventDefault();endCall(true);});
+async function setupSW(){if(!("serviceWorker" in navigator))return;try{const r=await navigator.serviceWorker.register("./sw.js?v=3");swReg=r;await r.update().catch(()=>{});navigator.serviceWorker.addEventListener("message",e=>{if(e.data?.type==="inbox")refresh();});}catch{}}
+async function pushStatus(){if(!device?.profile)return;const enabled="Notification" in window&&"PushManager" in window&&!!swReg;if(!enabled){$("push-description").textContent="Para receber avisos fora do app, instale-o na tela inicial em um navegador compatível.";$("enable-push").disabled=true;return;}if(Notification.permission==="denied"){$("push-description").textContent="Avisos bloqueados. Permita nas configurações do navegador.";$("enable-push").disabled=true;}else{const sub=await swReg.pushManager.getSubscription().catch(()=>null);$("enable-push").disabled=false;$("enable-push").textContent=sub&&Notification.permission==="granted"?"Reativar":"Ativar";$("push-description").textContent=sub&&Notification.permission==="granted"?"Avisos permitidos neste aparelho.":"Ative os avisos de convites e mensagens.";}}
+$("enable-push").onclick=async()=>{const btn=$("enable-push");btn.disabled=true;try{if(!swReg)throw Error("Instale e abra o aplicativo primeiro.");const perm=await Notification.requestPermission();if(perm!=="granted")throw Error("Permita notificações para receber avisos.");const cfg=await auth("push-config");if(!cfg.enabled)throw Error("O responsável ainda precisa configurar as notificações no servidor.");let sub=await swReg.pushManager.getSubscription();if(sub){const a=sub.options.applicationServerKey;if(!a||b64(a)!==cfg.publicKey){await sub.unsubscribe();sub=null;}}if(!sub)sub=await swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:un64(cfg.publicKey)});await auth("push-register",{endpoint:sub.endpoint});toast("Notificações ativadas!");}catch(e){toast(e.message);}finally{btn.disabled=false;pushStatus();}};
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;$("install").hidden=false;});$("install").onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$("install").hidden=true;}};
+window.addEventListener("pagehide",()=>{if(call){call.stream?.getTracks().forEach(t=>t.stop());call.pc?.close();}});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){if(device?.profile)refresh();else pollPending();}});
+const swReady=setupSW();let ticking=false;
+async function tick(){if(ticking||document.hidden)return;ticking=true;try{if(device?.profile){await refresh();if(!lastPending){lastPending="yes";await swReady;await pushStatus();}}else{lastPending="";await pollPending();}}finally{ticking=false;}}
+if(device?.profile)view("home");else if(device?.request)pendingView();else view("login");tick();setInterval(tick,2500);

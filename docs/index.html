@@ -1,90 +1,14 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#F5F1FC">
-  <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https: http://localhost:* http://127.0.0.1:*; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'">
-  <title>Cantinho das Amigas</title>
-  <meta name="description" content="Mensagens e chamadas de vídeo em uma sala privada para duas amigas.">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="icon" href="./icon-192.png">
-  <link rel="apple-touch-icon" href="./icon-192.png">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="./style.css">
-  <script src="./config.js" defer></script>
-  <script src="./common.js" defer></script>
-  <script src="./app.js" defer></script>
-</head>
-<body>
-<div class="app-shell">
-  <aside class="sidebar">
-    <a class="brand" href="./" aria-label="Cantinho das Amigas, início"><img src="./icon-192.png" alt=""><span><strong>Cantinho</strong><small>das Amigas</small></span></a>
-    <nav class="main-nav" aria-label="Menu">
-      <button type="button" class="nav active" data-go="home"><span class="nav-icon" aria-hidden="true">♡</span> Início</button>
-      <button type="button" class="nav" data-go="room"><span class="nav-icon" aria-hidden="true">☏</span> Minha sala</button>
-    </nav>
-    <div class="sidebar-bottom">
-      <button type="button" class="nav" data-action="install"><span class="nav-icon" aria-hidden="true">↓</span> Instalar aplicativo</button>
-      <button type="button" class="nav" data-action="help"><span class="nav-icon" aria-hidden="true">◈</span> Segurança e ajuda</button>
-      <a class="nav" href="./admin.html"><span class="nav-icon" aria-hidden="true">⚙</span> Responsável</a>
-      <div class="profile"><div class="avatar purple" id="profile-avatar">♡</div><div><strong id="profile-name">Meu aparelho</strong><small id="profile-status">Aguardando ativação</small></div></div>
-    </div>
-  </aside>
-  <main class="main">
-    <header class="topbar"><a class="mobile-brand brand" href="./"><img src="./icon-192.png" alt=""><span><strong>Cantinho</strong><small>das Amigas</small></span></a><span class="desktop-label">Meu cantinho</span><span class="connection" id="connection"><span class="dot"></span> <span id="connection-label">Conectando...</span></span></header>
-    <section id="home" class="page">
-      <div class="welcome"><div><h1 id="welcome">Oi! <span>✳</span></h1><p>Um cantinho especial para estar perto de quem você gosta.</p></div></div>
-      <div id="config-alert" class="alert" hidden><strong>Configuração necessária</strong><p>O responsável precisa configurar o endereço do servidor antes de ativar os aparelhos.</p><a class="text-link" href="./admin.html">Área dos responsáveis</a></div>
-      <div id="activate-alert" class="activation" hidden>
-        <div class="activation-icon" aria-hidden="true">🔒</div><div><strong>Ative seu aparelho</strong><p>Peça ao responsável o convite de ativação. Você só precisa fazer isso uma vez neste aparelho.</p></div>
-        <button type="button" class="button secondary" data-action="activate">Ativar</button>
-      </div>
-      <article class="hero">
-        <div class="hero-copy"><span class="hero-label">🔒 Sala privada</span><h2>Que tal conversar<br>com sua amiga?</h2><p>Crie uma sala, envie um convite e divirtam-se conversando por mensagem ou vídeo.</p><button type="button" class="button primary" data-action="create" id="hero-create">＋ Criar uma sala</button></div>
-        <div class="hero-art" aria-hidden="true"><div class="orbit"></div><div class="spark one">✦</div><div class="spark two">✧</div><div class="spark three">✦</div><div class="art-chat"><div class="bubble">•••</div></div><div class="art-video"><div class="camera-symbol"></div><span>♥</span></div><span class="art-heart">💜</span></div>
-      </article>
-      <h2 class="section-title">O que vamos fazer?</h2>
-      <div class="actions">
-        <button type="button" class="action-card" data-action="join"><span class="action-icon pink">↗</span><span><strong>Entrar com convite</strong><small>Cole o convite de uma amiga.</small></span><span class="chevron">›</span></button>
-        <button type="button" class="action-card" data-action="install"><span class="action-icon lilac">↓</span><span><strong>Instalar no aparelho</strong><small>Tenha seu cantinho na tela inicial.</small></span><span class="chevron">›</span></button>
-      </div>
-      <div id="active-room-card" hidden><h2 class="section-title">Minha sala</h2><button class="active-room" type="button" data-go="room"><span class="avatar purple">♡</span><span><strong>Nossa sala</strong><small id="active-room-status">Voltar à conversa</small></span><span class="chevron">›</span></button></div>
-      <div class="safety"><div class="safety-icon" aria-hidden="true">♡</div><div><strong>Amizade com segurança</strong><p>Não há busca de pessoas nem salas públicas. Use somente convites de pessoas conhecidas, com autorização dos responsáveis.</p></div><button type="button" class="text-link" data-action="help">Saiba mais</button></div>
-    </section>
-    <section id="room" class="page room-page" hidden>
-      <div class="room-heading"><button class="icon-button" type="button" data-go="home" aria-label="Voltar">‹</button><div class="avatar purple">♡</div><div class="grow"><h1>Nossa sala</h1><p id="room-state">Carregando sala privada...</p></div><button class="button ghost" data-action="close" type="button">Encerrar</button></div>
-      <div class="room-grid">
-        <article class="chat">
-          <div class="chat-header"><div class="avatar pink" id="other-avatar">♡</div><div class="grow"><strong id="other-name">Sua amiga</strong><small><span id="other-dot" class="presence"></span><span id="other-state">Aguardando entrada</span></small></div><button type="button" id="start-call" class="button primary call-btn" data-action="call" disabled><span class="mini-camera" aria-hidden="true"></span> <span>Videochamada</span></button></div>
-          <div class="messages" id="messages" role="log" aria-live="polite" aria-label="Mensagens">
-            <div class="privacy-note">🔒 Mensagens protegidas na sala</div>
-            <div id="wait-view" class="empty-chat"><span class="empty-icon">♡</span><h2 id="wait-title">Sua sala está pronta!</h2><p id="wait-text">Convide sua amiga para conversar.</p><button class="button primary" type="button" data-action="invite" id="wait-invite">Compartilhar convite</button></div>
-            <div id="approval-view" class="approval" hidden><span class="avatar pink" id="pending-avatar">?</span><h2 id="pending-name">Sua amiga está pedindo para entrar.</h2><p>Confira se é mesmo a pessoa esperada.</p><div class="button-row"><button class="button secondary" type="button" data-action="reject">Recusar</button><button class="button primary" type="button" data-action="approve">Aprovar entrada</button></div></div>
-            <div id="empty-view" class="empty-chat" hidden><span class="empty-icon">♡</span><h2>Comecem com um oi!</h2><p>As mensagens de vocês aparecerão aqui.</p><button type="button" class="button secondary" id="quick-hi">Oi, amiga! 💜</button></div>
-            <div id="message-list" class="message-list"></div>
-          </div>
-          <div class="composer-wrap"><div id="emoji-picker" class="emoji-picker" hidden></div><form id="message-form" class="composer"><button type="button" class="icon-button emoji-button" data-action="emoji" aria-label="Emojis" disabled id="emoji-toggle">☺</button><input id="message-input" aria-label="Mensagem" placeholder="Escreva uma mensagem..." maxlength="1000" autocomplete="off" disabled><button type="submit" class="send-button" id="send-button" disabled aria-label="Enviar mensagem">➤</button></form></div>
-        </article>
-        <aside class="room-details"><h2>Participantes</h2><div class="person"><div class="avatar purple" id="me-avatar">♡</div><div><strong id="me-name">Você</strong><small>Seu aparelho</small></div></div><div class="person"><div class="avatar pink" id="guest-avatar">?</div><div><strong id="guest-name">Sua amiga</strong><small id="guest-info">Aguardando</small></div></div><button class="button secondary full" id="details-invite" type="button" data-action="invite">Compartilhar convite</button><div class="separator"></div><h3>🔒 Sala temporária</h3><p>Expira em até 24 horas. Você pode encerrá-la antes.</p><p class="small" id="expiry-time"></p><button class="text-danger" type="button" data-action="close">Encerrar sala</button></aside>
-      </div>
-    </section>
-  </main>
-  <nav class="mobile-nav" aria-label="Menu inferior"><button type="button" class="active" data-go="home"><span>♡</span>Início</button><button type="button" data-go="room"><span>☏</span>Sala</button><button type="button" data-action="install"><span>↓</span>Instalar</button><a href="./admin.html"><span>⚙</span>Responsável</a></nav>
-</div>
-<div class="toast" id="toast" role="status" hidden></div>
-
-<dialog id="activate-dialog" class="dialog">
-  <button class="dialog-close" type="button" data-dismiss aria-label="Fechar">×</button><div class="dialog-icon">🔒</div><h2>Ativar aparelho</h2><p>Use o convite de ativação enviado pelo responsável. Não é preciso criar conta.</p>
-  <form id="activate-form"><label>Meu apelido<input id="activate-nickname" maxlength="28" required placeholder="Como quer ser chamada?" autocomplete="off"></label><label>Convite de ativação<textarea id="activation-code" required rows="3" placeholder="Cole o código ou link completo"></textarea></label><p class="form-error" hidden></p><button class="button primary full" type="submit">Ativar meu aparelho</button></form>
-</dialog>
-<dialog id="create-dialog" class="dialog"><button class="dialog-close" type="button" data-dismiss aria-label="Fechar">×</button><div class="dialog-icon">♡</div><h2>Criar uma sala</h2><p>Crie um espaço particular para vocês duas.</p><form id="create-form"><label>Seu apelido<input id="create-nickname" required maxlength="28" autocomplete="off"></label><p class="form-error" hidden></p><button class="button primary full" type="submit">Criar sala privada</button></form></dialog>
-<dialog id="join-dialog" class="dialog"><button class="dialog-close" type="button" data-dismiss aria-label="Fechar">×</button><div class="dialog-icon pink">↗</div><h2>Entrar com convite</h2><p>Sua amiga precisa aprovar sua entrada.</p><form id="join-form"><label>Seu apelido<input id="join-nickname" required maxlength="28" autocomplete="off"></label><label>Convite de sala<textarea id="room-invite" rows="3" required placeholder="Cole o link recebido"></textarea></label><p class="form-error" hidden></p><button class="button primary full" type="submit">Pedir para entrar</button></form></dialog>
-<dialog id="invite-dialog" class="dialog"><button class="dialog-close" type="button" data-dismiss aria-label="Fechar">×</button><div class="dialog-icon">↗</div><h2>Convide sua amiga</h2><p>Compartilhe o convite com a outra amiga já autorizada pelo responsável.</p><label>Convite exclusivo<textarea id="invite-output" rows="4" readonly></textarea></label><div class="button-row"><button class="button secondary" type="button" data-action="copy-invite">Copiar link</button><button class="button primary" type="button" data-action="share-invite">Compartilhar</button></div><div class="hint">A entrada será liberada somente depois da sua aprovação.</div></dialog>
-<dialog id="install-dialog" class="dialog"><button class="dialog-close" type="button" data-dismiss aria-label="Fechar">×</button><div class="dialog-icon">↓</div><h2>Meu cantinho na tela inicial</h2><p>Instale o aplicativo no celular ou tablet.</p><div class="instruction"><strong>Android · Chrome</strong><p>Abra o menu ⋮ e toque em “Instalar aplicativo” ou “Adicionar à tela inicial”.</p></div><div class="instruction"><strong>iPhone/iPad · Safari</strong><p>Toque em Compartilhar e depois em “Adicionar à Tela de Início”.</p></div><p class="small">Abra o convite no navegador, não dentro do WhatsApp. Mensagens e chamadas precisam de internet.</p><button class="button primary full" type="button" data-dismiss>Entendi</button></dialog>
-<dialog id="help-dialog" class="dialog"><button class="dialog-close" type="button" data-dismiss aria-label="Fechar">×</button><div class="dialog-icon">◈</div><h2>Converse com segurança</h2><ul class="check-list"><li>Converse somente com sua amiga conhecida, com autorização dos responsáveis.</li><li>Não envie senhas, endereço, fotos íntimas ou outras informações pessoais.</li><li>Este aplicativo não grava a videochamada.</li><li>Se algo incomodar, encerre a sala e fale com um adulto de confiança.</li><li>As duas devem permanecer com o aplicativo aberto para receber chamadas.</li></ul><button class="button primary full" type="button" data-dismiss>Entendi</button></dialog>
-<dialog id="close-dialog" class="dialog"><button class="dialog-close" type="button" data-dismiss aria-label="Fechar">×</button><div class="dialog-icon pink">×</div><h2 id="close-title">Encerrar a sala?</h2><p id="close-text">As duas sairão da sala e as mensagens serão excluídas.</p><div class="button-row"><button class="button secondary" type="button" data-dismiss>Continuar</button><button class="button danger" type="button" data-action="close-confirm">Encerrar</button></div></dialog>
-<dialog id="video-dialog" class="video-dialog"><div class="video-head"><strong>Videochamada privada</strong><span id="call-status">Conectando...</span></div><div id="incoming-panel" class="incoming" hidden><div class="avatar pink large" id="incoming-avatar">♡</div><h2 id="incoming-name">Sua amiga está ligando!</h2><p>Você quer aceitar a videochamada?</p><div class="call-actions"><button class="round danger" type="button" data-action="hangup" aria-label="Recusar chamada">✕</button><button class="round accept" type="button" data-action="accept-call" aria-label="Aceitar chamada">✓</button></div></div><div id="video-panel"><div class="video-stage"><video id="remote-video" autoplay playsinline></video><div class="video-placeholder" id="remote-placeholder"><span class="avatar pink large" id="call-avatar">♡</span><h2 id="call-name">Sua amiga</h2><p id="call-message">Aguardando sua amiga...</p></div><div class="local-video"><video id="local-video" autoplay playsinline muted></video><div id="camera-off" hidden>Sem câmera</div><span>Você</span></div></div><p id="call-warning" class="call-warning" hidden></p><div class="call-actions"><button class="round" type="button" id="microphone-toggle" data-action="toggle-mic" aria-label="Alternar microfone">🎙</button><button class="round" type="button" id="camera-toggle" data-action="toggle-camera" aria-label="Alternar câmera">▣</button><button class="round danger" type="button" data-action="hangup" aria-label="Encerrar chamada">✕</button></div></div></dialog>
-</body>
-</html>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f7f5fd"><meta name="referrer" content="no-referrer"><meta name="apple-mobile-web-app-capable" content="yes"><title>Cantinho das Amigas</title><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon-192.png"><link rel="icon" href="./icon-192.png"><link rel="stylesheet" href="./style.css?v=3"></head>
+<body><header class="v3-header"><a class="brand" href="./"><img src="./icon-192.png" alt=""><div><strong>Cantinho</strong><small>das Amigas</small></div></a><span id="network" class="connection offline">Conectando…</span></header>
+<main class="v3-main">
+<section id="login" class="v3-login v3-card"><img src="./icon-192.png" class="login-icon" alt=""><h1>Oi, amiguinha! 💜</h1><p>Qual é o seu apelido?</p><form id="login-form"><label for="nickname" class="sr-only">Seu apelido</label><input id="nickname" placeholder="Meu apelido" maxlength="28" minlength="2" autocomplete="off" required><button class="button primary full" type="submit">Entrar no cantinho</button></form><p class="small">Na primeira vez, peça ao seu responsável para liberar o aparelho.</p><p class="form-error" id="login-error" hidden></p></section>
+<section id="pending" class="v3-login v3-card" hidden><div class="v3-emoji">🔐</div><h1>Quase lá!</h1><p>Mostre esta tela ao seu responsável. Ele precisa autorizar seu aparelho uma única vez.</p><div class="v3-code" id="check-code"></div><p class="small">Código de conferência do responsável. Não envie para desconhecidos.</p><div class="hint">Aguardando autorização… A tela vai abrir sozinha quando for liberada.</div><button id="cancel-pending" class="button secondary full">Trocar apelido</button></section>
+<section id="home" hidden><div class="v3-welcome"><div><p>Seu cantinho particular</p><h1>Oi, <span id="my-name"></span>! <span>💜</span></h1></div><div id="my-avatar" class="avatar large purple"></div></div><div class="v3-banner"><div><h2>Vamos conversar?</h2><p>Escolha uma amiguinha para mandar mensagem ou chamar por vídeo.</p></div><div class="v3-emoji">💬</div></div>
+<div id="notice-card" class="v3-card v3-notice"><span>🔔</span><div class="grow"><strong>Fique sabendo dos convites!</strong><p class="small" id="push-description">Ative as notificações para receber avisos.</p></div><button id="enable-push" class="button secondary">Ativar</button></div>
+<section id="invitations" hidden><h2 class="section-title">Convites para você</h2><div id="invite-list" class="v3-list"></div></section>
+<h2 class="section-title">Minhas amiguinhas</h2><div id="contacts" class="v3-list"></div><p id="contact-empty" class="v3-card small" hidden>Seu responsável ainda não cadastrou outras amiguinhas.</p><div class="v3-footer"><button id="install" class="text-link" hidden>Instalar aplicativo</button><button id="exit" class="text-link">Trocar aparelho ou apelido</button></div><p id="home-error" class="form-error" hidden></p></section>
+<section id="chat-view" hidden><div class="v3-chat-nav"><button id="back" class="icon-button" aria-label="Voltar">‹</button><div class="avatar purple" id="chat-avatar"></div><div class="grow"><h2 id="chat-name"></h2><p id="chat-status" class="small"></p></div><button id="video" class="button primary">📹 Vídeo</button></div><div class="chat v3-chat"><div id="messages" class="messages"><div id="empty-chat" class="empty-chat"><div class="empty-icon">♡</div><h2>Comece com um oi!</h2><p>Só você e sua amiguinha participam desta conversa.</p></div><div id="message-list" class="message-list"></div></div><form id="composer" class="composer"><input id="message" placeholder="Escreva uma mensagem…" maxlength="1000" aria-label="Mensagem" autocomplete="off" required><button class="send-button" type="submit" aria-label="Enviar">➤</button></form></div><div class="v3-footer"><button id="close-room" class="text-danger">Encerrar conversa</button></div></section>
+</main>
+<dialog id="incoming" class="dialog"><div class="dialog-icon">📹</div><h2 id="incoming-title">Chamada de vídeo</h2><p>Você quer conversar por vídeo?</p><div class="button-row"><button id="decline-call" class="button ghost">Agora não</button><button id="accept-call" class="button primary">Aceitar chamada</button></div></dialog>
+<dialog id="call-dialog" class="video-dialog"><div class="video-head"><strong id="call-name">Chamada de vídeo</strong><span id="call-status">Conectando…</span></div><div class="video-stage"><div id="call-placeholder" class="video-placeholder"><div class="avatar large purple">♡</div><h2>Conectando…</h2><p>Espere sua amiguinha atender.</p></div><video id="remote-video" autoplay playsinline></video><div class="local-video"><video id="local-video" autoplay playsinline muted></video><span>Você</span></div></div><div class="call-actions"><button id="mic" class="round" aria-label="Microfone" aria-pressed="false">🎙</button><button id="camera" class="round" aria-label="Câmera" aria-pressed="false">📹</button><button id="hangup" class="round danger" aria-label="Desligar">✕</button></div><p id="call-warning" class="call-warning"></p></dialog>
+<div id="toast" class="toast" role="status" hidden></div><script src="./config.js?v=3"></script><script src="./common.js?v=3"></script><script src="./app.js?v=3"></script></body></html>

@@ -1,12 +1,7 @@
-const scope = new URL(self.registration.scope);
-const VERSION = "amigas-v2.0.0";
-const CACHE = VERSION + ":" + scope.pathname;
-const assets = ["./","./index.html","./style.css","./config.js","./common.js","./app.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-maskable.png","./admin.html","./admin.js"];
-self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(assets)).then(()=>self.skipWaiting())));
-self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("amigas-")&&k.endsWith(":"+scope.pathname)&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-// Apenas arquivos estáticos do próprio aplicativo; nenhuma mensagem, token, API ou mídia é armazenada.
-self.addEventListener("fetch",e=>{
-  const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==scope.origin||!u.pathname.startsWith(scope.pathname))return;
-  const key=u.pathname.slice(scope.pathname.length);if(!assets.includes("./"+key))return;
-  e.respondWith(fetch(e.request,{cache:"no-cache"}).then(r=>{if(r.ok){const copy=r.clone();e.waitUntil(caches.open(CACHE).then(c=>c.put(e.request,copy)));}return r;}).catch(()=>caches.match(e.request,{ignoreSearch:true}).then(r=>r||new Response("Sem conexão com a internet.",{status:503}))));
-});
+const CACHE="cantinho-amigas-v3.0.0";
+const ASSETS=["./","./index.html","./admin.html","./style.css?v=3","./common.js?v=3","./app.js?v=3","./admin.js?v=3","./config.js?v=3","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-maskable.png"];
+self.addEventListener("install",e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(ASSETS);await self.skipWaiting();})()));
+self.addEventListener("activate",e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k!==CACHE&&/cantinho|amigas/i.test(k))await caches.delete(k);await self.clients.claim();})()));
+self.addEventListener("fetch",e=>{const req=e.request,url=new URL(req.url);if(req.method!=="GET"||url.origin!==location.origin||!url.pathname.startsWith(new URL(self.registration.scope).pathname))return;e.respondWith((async()=>{try{const res=await fetch(req,{cache:"no-store"});if(res.ok){const c=await caches.open(CACHE);await c.put(req,res.clone());}return res;}catch{const c=await caches.open(CACHE);return await c.match(req,{ignoreSearch:true})||(req.mode==="navigate"?await c.match("./index.html"):null)||new Response("Sem conexão",{status:503});}})());});
+self.addEventListener("push",e=>e.waitUntil(self.registration.showNotification("Cantinho das Amigas",{body:"Você tem um convite ou mensagem. Toque para abrir.",icon:"./icon-192.png",badge:"./icon-192.png",tag:"amigas-inbox",renotify:true,data:{url:self.registration.scope}})));
+self.addEventListener("notificationclick",e=>{e.notification.close();e.waitUntil((async()=>{const scope=self.registration.scope;for(const c of await self.clients.matchAll({type:"window",includeUncontrolled:true})){if(c.url.startsWith(scope)&&!new URL(c.url).pathname.endsWith("admin.html")){await c.focus();c.postMessage({type:"inbox"});return;}}await self.clients.openWindow(scope+"?inbox=1");})());});

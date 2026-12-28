@@ -1,44 +1,21 @@
 "use strict";
-window.Amigas = (() => {
-  const $ = (id) => document.getElementById(id);
-  const rand=(n=32)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,"0")).join("");
-  const storagePrefix="amigas-v2:"+location.pathname.replace(/(?:index|admin)\.html$/,"").replace(/\/$/,"")+":";
-  function storageGet(k){try{return JSON.parse(localStorage.getItem(storagePrefix+k)||"null");}catch{return null;}}
-  function storageSet(k,v){try{if(v===null)localStorage.removeItem(storagePrefix+k);else localStorage.setItem(storagePrefix+k,JSON.stringify(v));return true;}catch{return false;}}
-  const hexValid=(s,n=64)=>typeof s==="string"&&s.length===n&&/^[a-f0-9]+$/.test(s);
-  const from64=s=>Uint8Array.from(atob(s.replaceAll("-","+").replaceAll("_","/")+"=".repeat((4-s.length%4)%4)),x=>x.charCodeAt(0));
-  function to64(arr){let out="";for(let j=0;j<arr.length;j+=8192)out+=String.fromCharCode(...arr.subarray(j,j+8192));return btoa(out).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");}
-  async function key(k){return crypto.subtle.importKey("raw",new Uint8Array(k.match(/../g).map(x=>parseInt(x,16))),"AES-GCM",false,["encrypt","decrypt"]);}
-  async function seal(k,payload,context){const iv=crypto.getRandomValues(new Uint8Array(12));const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(context)},await key(k),new TextEncoder().encode(JSON.stringify(payload)));return to64(iv)+"."+to64(new Uint8Array(encrypted));}
-  async function open(k,value,context){const [iv,ct]=value.split(".");const result=await crypto.subtle.decrypt({name:"AES-GCM",iv:from64(iv),additionalData:new TextEncoder().encode(context)},await key(k),from64(ct));return JSON.parse(new TextDecoder().decode(result));}
-  function apiUrl(){
-    try{const u=new URL(window.AMIGAS_CONFIG?.apiBase||"");if(u.protocol!=="https:"&&!["localhost","127.0.0.1"].includes(u.hostname))return null;return u.href.replace(/\/$/,"")+"/api";}catch{return null;}
-  }
-  async function api(action,data={},token=null){
-    const url=apiUrl();if(!url)throw Error("Servidor não configurado. Peça ajuda ao responsável.");
-    const headers={"Content-Type":"application/json"};if(token)headers.Authorization="Bearer "+token;
-    const ctrl=new AbortController();const timeout=setTimeout(()=>ctrl.abort(),12000);let res;try{res=await fetch(url,{method:"POST",headers,body:JSON.stringify({action,...data}),cache:"no-store",credentials:"omit",signal:ctrl.signal});}catch{throw Error("Sem conexão com o servidor. Verifique a internet e a configuração.");}finally{clearTimeout(timeout);}
-    let obj;try{obj=await res.json();}catch{throw Error("Resposta inválida do servidor.");}
-    if(!res.ok){const e=Error(obj.error||"Não foi possível concluir.");e.status=res.status;throw e;}return obj;
-  }
-  function base(){return new URL("./",location.href).href;}
-  function readFragment(raw){
-    let s=String(raw||"").trim();if(s.includes("#"))s=s.split("#").at(-1);
-    if(s.startsWith("ativar="))s=s.slice(7);
-    if(hexValid(s))return {type:"activate",code:s};
-    if(s.startsWith("sala="))s=s.slice(5);
-    const p=s.split(".");if(p.length===3&&hexValid(p[0],32)&&hexValid(p[1])&&hexValid(p[2]))return {type:"room",room:p[0],invite:p[1],key:p[2]};
-    return null;
-  }
-  function clearHash(){if(location.hash)history.replaceState(null,"",location.pathname+location.search);}
-  async function copy(value){if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(value);return;}throw Error("Selecione o link e copie manualmente.");}
-  async function share(value, text){if(navigator.share){try{await navigator.share({title:"Cantinho das Amigas",text,url:value});return "shared";}catch(e){if(e.name==="AbortError")return "cancelled";}}await copy(value);return "copied";}
-  function error(form,msg){const el=form.querySelector(".form-error");el.hidden=!msg;el.textContent=msg||"";}
-  function busy(form,on){for(const el of form.querySelectorAll("button,input,textarea"))el.disabled=on;}
-  function show(id){const d=$(id);if(d&&!d.open)d.showModal();}
-  function close(id){const d=$(id);if(d?.open)d.close();}
-  let toastTimer;
-  function toast(text){const el=$("toast");el.textContent=text;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.hidden=true;},4200);}
-  document.addEventListener("click",e=>{const b=e.target.closest("[data-dismiss]");if(b)b.closest("dialog")?.close();});
-  return {$,rand,storageGet,storageSet,hexValid,seal,open,api,apiUrl,base,readFragment,clearHash,copy,share,error,busy,show,close,toast};
-})();
+const $=id=>document.getElementById(id);
+const encoder=new TextEncoder(),decoder=new TextDecoder();
+const b64=a=>{let s="";for(const n of new Uint8Array(a))s+=String.fromCharCode(n);return btoa(s).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");};
+const un64=s=>Uint8Array.from(atob(s.replaceAll("-","+").replaceAll("_","/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+const randomHex=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>x.toString(16).padStart(2,"0")).join("");
+async function api(action,data={},token=""){
+ const base=window.AMIGAS_CONFIG?.apiBase;if(!base)throw Error("Servidor não configurado.");
+ let res;try{res=await fetch(base.replace(/\/$/,"")+"/api",{method:"POST",headers:{"Content-Type":"application/json",...(token?{"Authorization":"Bearer "+token}:{})},body:JSON.stringify({action,...data}),cache:"no-store",signal:AbortSignal.timeout?AbortSignal.timeout(15000):undefined});}catch{throw Error("Não foi possível conectar. Confira a internet.");}
+ let out;try{out=await res.json();}catch{throw Error("Servidor indisponível.");}if(!res.ok)throw Object.assign(Error(out.error||"Não foi possível concluir."),{status:res.status});return out;
+}
+let toastTimer;
+function toast(msg){const el=$("toast");el.textContent=msg;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,4500);}
+function el(tag,cls,text){const x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x;}
+function button(text,cls,fn,disabled=false){const x=el("button","button "+cls,text);x.type="button";x.disabled=disabled;x.addEventListener("click",async()=>{if(x.disabled)return;x.disabled=true;try{await fn();}catch(e){toast(e.message);}finally{x.disabled=disabled;}});return x;}
+function initials(n){return Array.from(n||"♡")[0].toLocaleUpperCase("pt-BR");}
+function showError(id,e){const x=$(id);x.textContent=e?.message||String(e||"");x.hidden=!e;}
+async function makeIdentity(){const keys=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]);return {token:randomHex(32),privateKey:await crypto.subtle.exportKey("jwk",keys.privateKey),publicKey:b64(await crypto.subtle.exportKey("raw",keys.publicKey))};}
+async function roomKey(privateJwk,publicRaw,room){const priv=await crypto.subtle.importKey("jwk",privateJwk,{name:"ECDH",namedCurve:"P-256"},false,["deriveBits"]);const pub=await crypto.subtle.importKey("raw",un64(publicRaw),{name:"ECDH",namedCurve:"P-256"},false,[]);const bits=await crypto.subtle.deriveBits({name:"ECDH",public:pub},priv,256);const base=await crypto.subtle.importKey("raw",bits,"HKDF",false,["deriveKey"]);return crypto.subtle.deriveKey({name:"HKDF",hash:"SHA-256",salt:encoder.encode(room),info:encoder.encode("cantinho-amigas-v3-room")},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);}
+async function encrypt(key,room,sender,kind,value){const iv=crypto.getRandomValues(new Uint8Array(12));return b64(iv)+"."+b64(await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:encoder.encode(room+"|"+sender+"|"+kind)},key,encoder.encode(JSON.stringify(value))));}
+async function decrypt(key,room,sender,kind,body){const [iv,ct]=body.split(".");return JSON.parse(decoder.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:un64(iv),additionalData:encoder.encode(room+"|"+sender+"|"+kind)},key,un64(ct))));}

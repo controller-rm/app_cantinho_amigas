@@ -2,7 +2,7 @@
   "id":"./",
   "name":"Cantinho das Amigas",
   "short_name":"Amigas",
-  "description":"Mensagens e chamadas de vídeo em salas privadas",
+  "description":"Mensagens e videochamadas entre amiguinhas autorizadas",
   "lang":"pt-BR",
   "start_url":"./",
   "scope":"./",

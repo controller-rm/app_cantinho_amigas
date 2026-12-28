@@ -1,63 +1,35 @@
-# Cantinho das Amigas — V2.0
+# Cantinho das Amigas V3
 
-Aplicativo PWA independente do ChatGPT, desenvolvido para **duas participantes previamente autorizadas por um responsável**.
+PWA em português para uma família e sua rede de amiguinhas autorizadas. Sem conta de e-mail, sem GPT, sem telefone e sem link de sala para compartilhar.
 
-## Comece aqui
+## O que mudou
 
-Abra [LEIA_PRIMEIRO.html](LEIA_PRIMEIRO.html) no computador para seguir o guia rápido, ou leia [INSTALACAO.md](INSTALACAO.md) para as instruções completas. O pacote contém o código completo, mas ainda não está conectado a uma conta GitHub ou Cloudflare. Os dois serviços serão configurados pelo responsável.
+- Responsável cadastra apelidos únicos e aprova uma vez cada aparelho (confere o código exibido na tela da criança).
+- Crianças entram pelo apelido na primeira vez. O aparelho fica autorizado; o acesso volta automaticamente nos próximos usos.
+- Cada criança vê os demais perfis habilitados, envia convite de conversa ou vídeo, aceita/recusa convites, troca mensagens de texto e faz videochamadas.
+- Notificações Web Push opcionais, incluindo com o aplicativo fechado em dispositivos compatíveis, mediante permissão e configuração do servidor.
+- Uma sala privada por dupla; mensagens temporárias são criptografadas no navegador com ECDH/HKDF/AES-GCM. WebRTC transmite áudio/vídeo com criptografia de transporte.
+- Responsável pode desautorizar, bloquear, renomear ou excluir perfil e encerrar todas as conversas. O painel não exibe mensagens ou vídeo.
 
-### O que vem neste pacote
+## Atualização
 
-| Pasta/arquivo | Finalidade |
-| --- | --- |
-| `docs/` | Aplicativo completo para GitHub Pages (HTML, CSS, JavaScript, ícones, manifesto e service worker). |
-| `docs/admin.html` | Área dos responsáveis. Gera convites de ativação, revoga aparelhos e encerra salas. |
-| `docs/config.js` | Endereço público da API; não contém senhas. |
-| `backend/src/index.js` | API Cloudflare Worker. |
-| `backend/migrations/0001_initial.sql` | Estrutura do banco de dados D1. |
-| `backend/wrangler.toml` | Configuração do Worker e binding D1. |
-| `backend/tests/` | Testes automatizados de autorização, convites, mensagens, exclusão, expiração e cifragem. |
-| `INSTALACAO.md` | Manual de implantação, uso, segurança e diagnóstico. |
-| `LEIA_PRIMEIRO.html` | Guia rápido visual com comandos copiáveis. |
+**O arquivo INSTALACAO.md e o LEIA_PRIMEIRO.html acompanham este pacote.** A V3 está pré-configurada para os endereços e banco já usados neste projeto. Não crie outro repositório, Worker, D1 ou ADMIN_KEY.
 
-## Arquitetura
+## Limitações e segurança
 
-```
-Celular A (PWA)  ── HTTPS ──┐
-                            ├── Cloudflare Worker + D1
-Celular B (PWA)  ── HTTPS ──┘     (autorização, salas, mensagens e sinalização)
+Uma identidade por apelido/aparelho ativo. Todos os perfis habilitados da família formam o conjunto de contatos; não há pesquisa pública por apelidos, cadastro aberto ou envio para desconhecidos. Trocar/reinstalar o aplicativo, apagar os dados do navegador ou mudar de navegador exige nova aprovação. Este pacote não é uma plataforma de mensagens auditada: a criptografia depende da integridade do servidor de chaves públicas e da página publicada; não há conferência de impressão digital independente. Metadados (apelidos e horários) ficam no D1, o conteúdo fica cifrado. Salas abrem por até 24 h; convites de mensagem vencem em 30 min e de vídeo em 2 min. Encerrar apaga os registros ativos; a limpeza roda a cada 15 minutos, ressalvadas eventuais cópias de segurança do provedor.
 
-Celular A  ⇄ WebRTC ⇄  Celular B
-          (vídeo e áudio; TURN opcional para redes restritivas)
+Notificações são avisos genéricos, não chamadas telefônicas: não acordam câmera/microfone nem abrem chamada sozinhas, podem atrasar ou não chegar. iPhone/iPad: instalação na Tela de Início, iOS/iPadOS 16.4+ e permissão explícita (ver [WebKit](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)). Android: navegador compatível, permissão e configurações de bateria. O aplicativo aberto recebe convites em poucos segundos com internet. Videochamada requer duas participantes online, câmera/microfone liberados e navegador compatível; STUN pode não funcionar em algumas redes. O suporte opcional TURN usa os secrets TURN_KEY_ID e TURN_KEY_API_TOKEN com Cloudflare Realtime TURN, caso já configurados.
 
-GitHub Pages: publica somente os arquivos estáticos de docs/.
-```
+Aprovação de aparelho pelo adulto é obrigatória: apenas um apelido não identifica uma criança de modo seguro. Nunca compartilhe ADMIN_KEY; obtenha concordância dos demais responsáveis antes de cadastrar suas crianças. Teste primeiro em dois aparelhos com acompanhamento adulto.
 
-O GitHub não armazena mensagens, senhas ou dados das salas. Apenas o frontend estático fica publicado. Os aparelhos se comunicam com o Worker, não com ChatGPT.
+## Testes locais
 
-## Privacidade e limites
+Node 22.13+ (sem dependência de runtime):
 
-- Dois espaços de ativação. O responsável cria um convite aleatório, de uso único, válido por 24 horas para cada aparelho.
-- A sala tem até duas participantes, exige convite específico e aprovação da anfitriã. Não existe pesquisa de pessoas, cadastro público nem sala pública.
-- Mensagens e dados de sinalização usam AES-GCM no navegador; a chave não é enviada à API. O link de sala contém a chave e deve ser tratado como segredo.
-- O aplicativo não grava áudio/vídeo; WebRTC protege o transporte de mídia. Apelidos, identificação técnica dos dispositivos e horários dos eventos/presença são metadados processados pelo servidor.
-- Sala expira após 24 horas e fica inacessível imediatamente. A limpeza do banco principal ocorre de forma automática a cada 15 minutos ou em operações de criação. A exclusão do banco ativo não implica exclusão imediata de backups e registros da infraestrutura.
-- Há somente uma sala ativa por vez. O painel pode revogar um aparelho e encerrar a sala.
-- A chamada só toca enquanto ambas estiverem no aplicativo aberto. Ao sair do aplicativo, a câmera/microfone são liberados; não há notificações push em segundo plano.
-- Não há garantia de conexão entre todas as redes sem TURN configurado. A conexão direta pode revelar endereços IP entre os pares; o relay TURN ajuda na conectividade e também opera com metadados de conexão.
-- O código não passou por auditoria independente de segurança ou conformidade jurídica. Para crianças, use sob supervisão e com autorização dos dois responsáveis. Não use como serviço público para outros usuários sem revisão técnica, de privacidade e de consentimento.
-
-## Testes
-
-Requer Node.js 22.13+ (recomendamos uma versão LTS atual, por exemplo Node 24):
-
-```sh
+```powershell
 cd backend
 npm test
 ```
 
-Os testes SQL usam SQLite em memória simulando as operações D1. Os testes de cliente usam o próprio código de cifragem. A publicação real e uma videochamada entre dois aparelhos físicos ainda devem ser verificadas.
-
-## Licença e uso
-
-Projeto entregue para implantação e adaptação pelo responsável. Nenhum dado real das crianças ou segredo de infraestrutura está incluído neste pacote.
+Os testes cobrem SQL/migrações, autenticação, fluxo com 3 perfis, isolamento, revogação, expiração, criptografia e assinatura VAPID por simulação. Não substituem testes de entrega push/WebRTC nos dispositivos reais.

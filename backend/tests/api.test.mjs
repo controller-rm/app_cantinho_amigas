@@ -1,107 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
-import { randomBytes } from "node:crypto";
+import {DatabaseSync} from "node:sqlite";
+import {readFileSync} from "node:fs";
+import {randomBytes,generateKeyPairSync} from "node:crypto";
 import worker from "../src/index.js";
-const rand=n=>randomBytes(n||32).toString("hex");
-const ORIGIN="https://responsavel.github.io", API="https://worker.example/api";
-const key=rand();
+const origin="https://controller-rm.github.io",adminKey=randomBytes(32).toString("hex");
+const rand=(n=32)=>randomBytes(n).toString("hex");
+const publicKey=async()=>Buffer.from(await crypto.subtle.exportKey("raw",(await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"])).publicKey)).toString("base64url");
 function fixture(){
- const sq=new DatabaseSync(":memory:"); sq.exec("PRAGMA foreign_keys=ON;");
- sq.exec(readFileSync(new URL("../migrations/0001_initial.sql",import.meta.url),"utf8"));
- function wrap(sql,args=[]){
-  return {bind:(...xs)=>wrap(sql,xs),run:async()=>({meta:{changes:Number(sq.prepare(sql).run(...args).changes)}}),first:async()=>sq.prepare(sql).get(...args)||null,all:async()=>({results:sq.prepare(sql).all(...args)})};
- }
- const DB={prepare:sql=>wrap(sql),batch:async arr=>{
-  sq.exec("BEGIN");
-  try{const out=[];for(const st of arr)out.push(await st.run());sq.exec("COMMIT");return out;}catch(e){sq.exec("ROLLBACK");throw e;}
- }};
- const env={DB,APP_ORIGIN:ORIGIN,ADMIN_KEY:key};
- async function req(action,data={},token=null,expected=200,origin=ORIGIN){
-  const headers={"Origin":origin,"Content-Type":"application/json","CF-Connecting-IP":"203.0.113.1"};if(token)headers.Authorization="Bearer "+token;
-  const res=await worker.fetch(new Request(API,{method:"POST",headers,body:JSON.stringify({action,...data})}),env);
-  const json=await res.json();assert.equal(res.status,expected,JSON.stringify(json));
-  if(origin===ORIGIN){assert.equal(res.headers.get("Access-Control-Allow-Origin"),ORIGIN);assert.equal(res.headers.get("Cache-Control"),"no-store");}
-  return json;
- }
+ const sq=new DatabaseSync(":memory:");sq.exec("PRAGMA foreign_keys=ON;");
+ for(const f of ["0001_initial.sql","0002_v3_profiles.sql"])sq.exec(readFileSync(new URL("../migrations/"+f,import.meta.url),"utf8"));
+ const wrap=(sql,args=[])=>({bind:(...xs)=>wrap(sql,xs),run:async()=>({meta:{changes:Number(sq.prepare(sql).run(...args).changes)}}),first:async()=>sq.prepare(sql).get(...args)||null,all:async()=>({results:sq.prepare(sql).all(...args)})});
+ const env={APP_ORIGIN:origin,ADMIN_KEY:adminKey,DB:{prepare:sql=>wrap(sql),batch:async arr=>{sq.exec("BEGIN");try{const out=[];for(const x of arr)out.push(await x.run());sq.exec("COMMIT");return out;}catch(e){sq.exec("ROLLBACK");throw e;}}}};
+ async function req(action,data={},token="",status=200,site=origin){const jobs=[];const r=await worker.fetch(new Request("https://api.example/api",{method:"POST",headers:{Origin:site,"Content-Type":"application/json","CF-Connecting-IP":"203.0.113.1",Authorization:"Bearer "+token},body:JSON.stringify({action,...data})}),env,{waitUntil:p=>jobs.push(p)});await Promise.all(jobs);const obj=await r.json();assert.equal(r.status,status,JSON.stringify(obj));return obj;}
  return {sq,env,req};
 }
-test("CORS, painel e autenticação exigidos",async()=>{
- const {req,env}=fixture();
- await req("health",{},null,403,"https://terceiro.example");
- const options=await worker.fetch(new Request(API,{method:"OPTIONS",headers:{Origin:ORIGIN}}),env);
- assert.equal(options.status,204); assert.equal(options.headers.get("Access-Control-Allow-Origin"),ORIGIN);
- assert.equal((await req("health")).version,"2.0.0");
- await req("admin-status",{},null,401);await req("admin-status",{},"senha-fraca",401);
- const status=await req("admin-status",{},key);assert.equal(status.devices.length,2);
- await req("device-status",{},rand(),401);
-});
-test("ativação única de dois aparelhos, aprovação e convite restrito, mensagem e sinalização",async()=>{
- const {sq,req}=fixture();
- const c1=(await req("admin-new",{slot:1},key)).code;
- const c2=(await req("admin-new",{slot:2},key)).code;
- await req("admin-new",{slot:3},key,400);
- const t1=rand(),t2=rand(),t3=rand();
- assert.equal((await req("enroll",{code:c1,token:t1})).slot,1);
- assert.equal((await req("enroll",{code:c1,token:t1})).slot,1); // retry idempotente
- await req("enroll",{code:c1,token:t3},null,403);
- assert.equal((await req("enroll",{code:c2,token:t2})).slot,2);
- await req("enroll",{code:c2,token:t3},null,403);
- assert.equal((await req("device-status",{},t1)).otherLinked,true);
- assert.equal(sq.prepare("SELECT COUNT(*) AS n FROM devices WHERE token_hash IS NOT NULL").get().n,2);
- assert.notEqual(sq.prepare("SELECT token_hash FROM devices WHERE slot=1").get().token_hash,t1);
- const invite=rand(), created=await req("create",{nickname:"Amiga A",invite},t1);
- const room=created.id;
- await req("create",{nickname:"Amiga B",invite:rand()},t2,409);
- await req("poll",{room,cursor:0},t2,403);
- await req("join",{room,nickname:"Amiga B",invite:rand()},t2,403);
- await req("join",{room,nickname:"Amiga A",invite},t1,409);
- await req("join",{room,nickname:"Amiga B",invite},t3,401);
- await req("join",{room,nickname:"Amiga B",invite},t2);
- const before=await req("poll",{room,cursor:0},t1);assert.equal(before.room.guest,"Amiga B");assert.equal(before.room.approved,false);
- const body=rand(12)+"."+rand(30);
- await req("send",{room,kind:"message",body},t2,403);
- await req("ice",{room},t2,403);
- await req("approve",{room},t2,403);
- await req("approve",{room},t1);
- const guest=await req("poll",{room,cursor:0},t2);assert.equal(guest.room.approved,true);
- await req("send",{room,kind:"message",body:"texto em claro"},t1,400);
- await req("send",{room,kind:"message",body},t1);
- const received=await req("poll",{room,cursor:0},t2);
- assert.equal(received.events.length,1);assert.equal(received.events[0].body,body);
- await req("send",{room,kind:"signal",body:rand(12)+"."+rand(50)},t2);
- const after=await req("poll",{room,cursor:received.events[0].id},t1);assert.equal(after.events.length,1);assert.equal(after.events[0].kind,"signal");
- assert.equal((await req("ice",{room},t1)).relay,false);
- await req("close",{room},t2);
- await req("poll",{room,cursor:0},t1,410);
- assert.equal(sq.prepare("SELECT COUNT(*) AS n FROM events").get().n,0);
-});
-test("convite recusado, rotação, revogação e expiração",async()=>{
- const {sq,env,req}=fixture();
- const a=rand(),b=rand();
- await req("enroll",{code:(await req("admin-new",{slot:1},key)).code,token:a});
- await req("enroll",{code:(await req("admin-new",{slot:2},key)).code,token:b});
- const old=rand(),fresh=rand(),r=(await req("create",{nickname:"A",invite:old},a)).id;
- await req("join",{room:r,invite:old,nickname:"B"},b);
- // Uma visitante pendente pode retirar o pedido, sem destruir a sala.
- assert.equal((await req("close",{room:r},b)).withdrawn,true);
- assert.equal((await req("poll",{room:r,cursor:0},a)).room.guest,null);
- await req("join",{room:r,invite:old,nickname:"B"},b);
- await req("reject",{room:r,invite:fresh},a);
- await req("poll",{room:r,cursor:0},b,403);
- await req("join",{room:r,invite:old,nickname:"B"},b,403);
- await req("join",{room:r,invite:fresh,nickname:"B"},b);
- await req("approve",{room:r},a);
- await req("send",{room:r,kind:"message",body:rand(12)+"."+rand(30)},a);
- // Revogar um aparelho invalida seu token e encerra a conversa.
- await req("admin-revoke",{slot:2},key);
- await req("device-status",{},b,401);
- assert.equal(sq.prepare("SELECT COUNT(*) AS n FROM rooms").get().n,0);
- assert.equal(sq.prepare("SELECT COUNT(*) AS n FROM events").get().n,0);
- const r2=(await req("create",{nickname:"A",invite:rand()},a)).id;
- sq.prepare("UPDATE rooms SET expires=? WHERE id=?").run(Date.now()-1,r2);
- await req("poll",{room:r2,cursor:0},a,410);
- let completion;await worker.scheduled({},env,{waitUntil:p=>completion=p});await completion;
- assert.equal(sq.prepare("SELECT COUNT(*) AS n FROM rooms").get().n,0);
-});
+async function admin(req){return (await req("admin-login",{},adminKey)).token;}
+async function add(req,a,nickname){const {id}=await req("admin-create",{nickname},a);const token=rand(),pub=await publicKey();const request=await req("request-access",{nickname,token,publicKey:pub});return {id,token,pub,...request};}
+async function approve(req,a,p){await req("admin-approve",{request:p.request,checkCode:p.checkCode},a);assert.equal((await req("request-status",{request:p.request},p.token)).status,"approved");}
+test("migração aditiva, autenticação, apelidos e autorização",async()=>{const {req,sq}=fixture();assert.equal((await req("health")).version,"3.0.0");await req("health",{},"",403,"https://evil.example");await req("admin-status",{},"",401);await req("admin-login",{},"incorrect",401);const a=await admin(req);const p=await add(req,a,"Líli");await req("admin-create",{nickname:"lili"},a,409);const reqs=(await req("admin-status",{},a)).requests;assert.equal(reqs.length,1);assert.equal(reqs[0].check_code,undefined);await req("state",{},p.token,401);assert.equal((await req("request-status",{request:p.request},p.token)).status,"pending");await req("admin-approve",{request:p.request,checkCode:"000000"},a,403);await approve(req,a,p);assert.equal((await req("state",{},p.token)).profile.nickname,"Líli");assert.notEqual(sq.prepare("SELECT token_hash FROM v3_profiles").get().token_hash,p.token);const ghost=await req("request-access",{nickname:"Desconhecida",token:rand(),publicKey:await publicKey()});assert.equal(ghost.checkCode.length,6);assert.equal((await req("admin-status",{},a)).requests.length,0);await req("admin-logout",{},a);await req("admin-status",{},a,401);});
+test("convites, isolamento de terceiros, mensagens, sinais e revogação",async()=>{const {req,sq}=fixture(),a=await admin(req);const p=await add(req,a,"Lili"),q=await add(req,a,"Bia"),z=await add(req,a,"Nina");for(const x of [p,q,z])await approve(req,a,x);
+ const st=await req("state",{},p.token);assert.deepEqual(st.contacts.map(c=>c.nickname),["Bia","Nina"]);const inv=await req("invite",{contact:q.id,kind:"video"},p.token);assert.equal(inv.status,"pending");const room=inv.room;assert.equal((await req("state",{},q.token)).rooms[0].other_name,"Lili");await req("accept",{room},p.token,403);await req("accept",{room},z.token,410);await req("messages",{room,cursor:0},q.token,403);await req("accept",{room},q.token);const s=await req("state",{},p.token);assert.equal(s.rooms[0].status,"open");assert.equal(s.rooms[0].other_key,q.pub);
+ await req("send",{room,kind:"message",body:"texto claro"},p.token,400);const body=rand(12)+"."+rand(30);await req("send",{room,kind:"message",body},p.token);assert.equal((await req("state",{},q.token)).rooms[0].unread,1);const events=(await req("messages",{room,cursor:0},q.token)).events;assert.equal(events[0].body,body);await req("messages",{room,cursor:events[0].id},q.token);assert.equal((await req("state",{},q.token)).rooms[0].unread,0);await req("send",{room,kind:"signal",body},q.token);assert.equal((await req("state",{},p.token)).signals.length,1);assert.equal((await req("ice",{room},p.token)).relay,false);await req("messages",{room,cursor:0},z.token,410);await req("close",{room},p.token);assert.equal(sq.prepare("SELECT COUNT(*) n FROM v3_events").get().n,0);await req("admin-disable",{profile:q.id},a);await req("state",{},q.token,401);await req("invite",{contact:q.id,kind:"chat"},p.token,403);});
+test("troca de aparelho, recusa e fim de sessão",async()=>{const {req}=fixture(),a=await admin(req);const p=await add(req,a,"Lili");await approve(req,a,p);const t=rand(),r=await req("request-access",{nickname:"Lili",token:t,publicKey:await publicKey()});await req("admin-reject",{request:r.request},a);assert.equal((await req("request-status",{request:r.request},t)).status,"rejected");const t2=rand(),r2=await req("request-access",{nickname:"Lili",token:t2,publicKey:await publicKey()});await approve(req,a,{...r2,token:t2});await req("state",{},p.token,401);await req("state",{},t2);await req("admin-revoke",{profile:p.id},a);await req("state",{},t2,401);});
+test("Web Push: configuração, endpoint permitido, VAPID válido e envio",async()=>{const {req,env}=fixture(),a=await admin(req);const p=await add(req,a,"Lili"),q=await add(req,a,"Bia");await approve(req,a,p);await approve(req,a,q);assert.equal((await req("push-config",{},q.token)).enabled,false);
+ const {privateKey,publicKey:pub}=generateKeyPairSync("ec",{namedCurve:"prime256v1"});env.PUSH_PRIVATE_JWK=JSON.stringify(privateKey.export({format:"jwk"}));const config=await req("push-config",{},q.token);assert.equal(config.publicKey.length,87);await req("push-register",{endpoint:"https://attacker.test/send"},q.token,400);await req("push-register",{endpoint:"https://fcm.googleapis.com/fcm/send/test"},q.token);
+ const old=globalThis.fetch;let sent=0;globalThis.fetch=async(url,opts)=>{sent++;assert.equal(url,"https://fcm.googleapis.com/fcm/send/test");const token=opts.headers.Authorization.match(/vapid t=(.+), k=/)[1];const [h,p,s]=token.split(".");const key=await crypto.subtle.importKey("jwk",pub.export({format:"jwk"}),{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);assert.equal(await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,Buffer.from(s,"base64url"),Buffer.from(h+"."+p)),true);assert.equal(JSON.parse(Buffer.from(p,"base64url")).aud,"https://fcm.googleapis.com");assert.equal(opts.body,undefined);return new Response(null,{status:201});};
+ try{await req("invite",{contact:q.id,kind:"chat"},p.token);assert.equal(sent,1);}finally{globalThis.fetch=old;}});
+test("limpeza agendada",async()=>{const {req,sq,env}=fixture(),a=await admin(req),p=await add(req,a,"Lili"),q=await add(req,a,"Bia");await approve(req,a,p);await approve(req,a,q);const r=await req("invite",{contact:q.id,kind:"chat"},p.token);await req("accept",{room:r.room},q.token);await req("send",{room:r.room,kind:"message",body:rand(12)+"."+rand(32)},p.token);sq.exec("UPDATE v3_rooms SET expires=0");const jobs=[];await worker.scheduled({},env,{waitUntil:p=>jobs.push(p)});await Promise.all(jobs);assert.equal(sq.prepare("SELECT COUNT(*) n FROM v3_rooms").get().n,0);assert.equal(sq.prepare("SELECT COUNT(*) n FROM v3_events").get().n,0);});
