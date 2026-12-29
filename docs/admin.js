@@ -12,7 +12,7 @@ async function refresh(){
   const profiles=$("profiles");profiles.replaceChildren();
   if(!s.profiles.length)profiles.append(el("p","small","Nenhum apelido cadastrado ainda."));
   for(const p of s.profiles){
-   const row=el("div","v3-profile"),a=el("div","avatar purple",initials(p.nickname)),info=el("div","grow"),actions=el("div","v3-actions");
+   const row=el("div","v3-profile"),a=createAvatar(p.nickname,p.avatar),info=el("div","grow"),actions=el("div","v3-actions");
    info.append(el("strong","",p.nickname),el("p",p.linked&&p.enabled?"device-on small":"small",!p.enabled?"Acesso bloqueado":p.linked?"✓ Aparelho autorizado":"Aguardando primeiro acesso"));
    if(!p.enabled)actions.append(button("Liberar","secondary",()=>change("enable",{profile:p.id})));
    if(p.enabled&&p.linked)actions.append(button("Desvincular aparelho","ghost",async()=>{if(confirm("Desvincular o aparelho de "+p.nickname+" e encerrar suas conversas?"))await change("revoke",{profile:p.id});}));

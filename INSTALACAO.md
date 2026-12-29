@@ -1,66 +1,60 @@
-# Atualizar da V2 para a V3 — Flávio
+# Atualizar da V3 para V3.1 — Cantinho das Amigas
 
-## Antes de começar
+## O que muda?
 
-A pasta atual é C:\Cantinho_das_Amigas_V2. O projeto já tem GitHub Pages, banco D1 e um Worker Cloudflare. A configuração usa:
+20 avatares de personagens, 60 emojis e chat infantil com mensagem em fonte 20 px, apelido e avatar de quem enviou, cores e lados diferentes. Os avatares são selecionados no próprio aplicativo e aparecem nos aparelhos autorizados.
 
-- GitHub: https://github.com/controller-rm/app_cantinho_amigas
-- Aplicativo: https://controller-rm.github.io/app_cantinho_amigas/
-- Painel: https://controller-rm.github.io/app_cantinho_amigas/admin.html
-- Worker: https://cantinho-das-amigas-api.controller-rm.workers.dev
-- Banco: cantinho-das-amigas (binding DB)
+**A atualização não altera as credenciais, o cadastro, as chaves de criptografia e as configurações de notificações existentes.** As salas e mensagens ainda dentro da validade são conservadas. Não exclua o aplicativo nem apague seus dados.
 
-Não é necessário criar outro banco, alterar a chave ADMIN_KEY ou repetir o cadastro Cloudflare. Faça backup da sua pasta atual antes de extrair.
+## 1. Extrair
 
-## Etapa 1: substituir os arquivos
+O Flávio publicou a V3 na pasta C:\Cantinho_das_Amigas_V3_Atualizacao. Faça um backup dessa pasta e extraia **o conteúdo deste ZIP diretamente dentro da pasta existente**, aceitando substituir os arquivos. Preserve a pasta oculta .git. Não crie um repositório novo.
 
-Extraia o conteúdo do ZIP **diretamente dentro de C:\Cantinho_das_Amigas_V2**, aceitando substituir os arquivos. Não crie uma subpasta V3 dentro da V2. Verifique se existem docs\index.html e backend\migrations\0002_v3_profiles.sql. Não apague a pasta .git. O ZIP não contém a pasta .git, chaves administrativas ou tokens.
+Confira se existe backend\migrations\0003_v31_avatars.sql. O arquivo contém somente a adição do campo de avatar. As migrações 0001 e 0002 são idênticas à versão anterior.
 
-## Etapa 2: atualizar o Cloudflare (PowerShell)
+## 2. Atualizar o Cloudflare
 
-Abra o PowerShell e execute, uma linha de cada vez:
+Abra o PowerShell e execute uma linha de cada vez:
 
 ```powershell
-cd C:\Cantinho_das_Amigas_V2\backend
+cd C:\Cantinho_das_Amigas_V3_Atualizacao\backend
 npx --yes wrangler@4 d1 migrations apply DB --remote
 npx --yes wrangler@4 deploy
-node .\scripts\configurar-push.mjs
 ```
 
-Confirme a nova migração 0002 quando perguntado. Se houver erro, pare e leia a mensagem antes de continuar. A primeira migração 0001 permanece inalterada; a V3 cria novas tabelas. Os antigos aparelhos V2 não serão reconhecidos como perfis V3; cadastre e autorize novamente.
+Confirme a migração 0003 se solicitado. Se aparecer erro, pare e resolva antes de continuar.
 
-O último comando gera uma chave criptográfica de notificações e envia automaticamente ao Cloudflare como secret PUSH_PRIVATE_JWK; não imprime nem grava o segredo. Se o secret já existir, não o altera. Sem essa etapa, convites funcionam com o app aberto, mas não há avisos em segundo plano. Não execute os comandos quando não estiver autenticado na conta Cloudflare correta; se necessário, use npx --yes wrangler@4 login.
+O endereço do Worker, o ID do D1 e a origem do GitHub já estão configurados. Não repita a criação do ADMIN_KEY nem a geração da chave de notificações se elas já existem.
 
-## Etapa 3: atualizar o GitHub Pages
+## 3. Fazer o push da V3.1
 
 ```powershell
 cd ..
-git add docs backend README.md INSTALACAO.md LEIA_PRIMEIRO.html .gitignore
+git add docs backend README.md INSTALACAO.md LEIA_PRIMEIRO.html
 git status
-git commit -m "Cantinho das Amigas V3"
+git commit -m "Cantinho das Amigas V3.1 - Avatares e emojis"
 git push origin main
 ```
 
-Confira que nenhum secret, .env, .dev.vars ou log aparece no git status. Não use git init novamente. Aguarde a publicação em GitHub → Actions/Pages. No computador, abra a página administrativa e pressione Ctrl+F5. Em celulares com uma versão antiga, feche e abra o app; se necessário, abra o link no navegador com internet para atualizar. Só limpe dados se precisar (isso exige reautorizar o aparelho).
+Confirme que o git status lista os arquivos da versão, sem arquivos de senhas ou secrets. As alterações em docs serão publicadas no GitHub Pages. Não use git init nem git push --force.
 
-## Etapa 4: primeiro acesso
+## 4. Atualizar nos aparelhos
 
-1. No computador, acesse a Área dos responsáveis: https://controller-rm.github.io/app_cantinho_amigas/admin.html
-2. Entre com a **chave ADMIN_KEY que já configurou** (não informe no chat ou para crianças).
-3. Cadastre dois apelidos, por exemplo Lili e Bia. Use apelidos escolhidos pelos responsáveis; não é preciso nome completo.
-4. No aparelho da Lili, abra https://controller-rm.github.io/app_cantinho_amigas/ e digite Lili. A tela mostra um código de conferência.
-5. No painel do computador, aparece o pedido de Lili. Digite o código que você vê no aparelho dela e clique Autorizar. A tela do celular libera sozinha.
-6. Repita para Bia com a concordância do outro responsável. Ele pode instalar o PWA no aparelho dela, digitar o apelido e mostrar o código por um canal familiar para você conferir. Não precisa de Cloudflare, GitHub, GPT nem da chave administrativa.
-7. No dia a dia, as crianças abrem o app e entram automaticamente. Os aparelhos aparecem em Minhas amiguinhas. A criança toca Mensagem ou Vídeo, a outra aceita o convite. Para vídeo, aguarde a chamada e aceite a utilização da câmera e do microfone.
+- Aguarde o GitHub Pages publicar a nova versão.
+- No computador, pressione Ctrl+F5 na página.
+- Nos aparelhos, com internet, feche e abra novamente o aplicativo. Se ainda aparecer a tela antiga, aguarde e repita. Não desinstale o PWA nem limpe os dados do navegador — isso pode exigir autorização novamente.
+- A criança toca em **Meu avatar** ou **Escolher** na tela inicial, escolhe um personagem e toca **Usar este avatar**.
+- Na conversa, toque 😊 à esquerda da caixa de texto para inserir emojis. O botão de envio continua à direita.
+- Teste com duas crianças: selecione avatares diferentes, mande uma mensagem de texto e outra somente com emojis. O nome e o personagem devem aparecer em cada balão. Teste também uma chamada.
 
-## Instalar e ativar avisos
+## Endereços (sem alteração)
 
-Android: no Chrome, abra o aplicativo e use Instalar aplicativo ou menu > Adicionar à tela inicial/Instalar. Depois abra o aplicativo instalado, toque Ativar no cartão de notificações e permita o aviso.
+- Aplicativo: https://controller-rm.github.io/app_cantinho_amigas/
+- Área dos responsáveis: https://controller-rm.github.io/app_cantinho_amigas/admin.html
+- Worker: https://cantinho-das-amigas-api.controller-rm.workers.dev
 
-iPhone/iPad: com Safari, Compartilhar > Adicionar à Tela de Início. Abra pelo ícone; em versão compatível (iOS/iPadOS 16.4 ou superior), toque Ativar no cartão de notificações e permita. Se a opção não aparecer, confira a versão e as permissões; ainda pode conversar com o app aberto.
+As autorizações existentes da V3 permanecem. A configuração não modifica o ADMIN_KEY, o token de cada aparelho nem os dados do Web Push. Os avatares são escolhas fixas, sem fotos ou upload de mídia.
 
-**Faça três testes:** convite com o app aberto; convite com a tela bloqueada; videochamada entre redes diferentes. A entrega em segundo plano depende do navegador, sistema, internet e permissões. O convite de vídeo inicial expira em 2 minutos. Se o vídeo não conectar, pode ser necessário configurar TURN. Não envie ADMIN_KEY às crianças.
+## Testes
 
-## Segurança
-
-Use apenas apelidos familiares, confirme cada pedido no aparelho certo, não aprove pedidos desconhecidos. Um apelido sozinho não autentica. O painel é acessível pelo link administrativo separado, mas exige sua chave. Cada aparelho guarda as próprias credenciais localmente; um responsável pode revogar ou bloquear um perfil remotamente. Para uma configuração conjunta, um responsável administra todos os apelidos e combina as autorizações com as demais famílias.
+Na pasta backend, execute npm test (Node 22.13+). São 11 testes automatizados de servidor, migração, criptografia e lógica de interface usando DOM simulado. A interface e as notificações/videochamadas devem ser conferidas nos celulares.

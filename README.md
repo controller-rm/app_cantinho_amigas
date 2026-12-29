@@ -1,8 +1,15 @@
-# Cantinho das Amigas V3
+# Cantinho das Amigas V3.1
 
 PWA em português para uma família e sua rede de amiguinhas autorizadas. Sem conta de e-mail, sem GPT, sem telefone e sem link de sala para compartilhar.
 
-## O que mudou
+## Novidades da V3.1
+
+- 20 avatares de bichinhos/personagens coloridos, selecionáveis na tela inicial e sincronizados com os outros aparelhos. Cada participante escolhe o seu e pode trocar quando quiser; não há envio de fotos.
+- Painel com 60 emojis organizados em cinco grupos, acessível pelo botão 😊 no campo de mensagem.
+- Texto das mensagens com fonte de 20 px, maior contraste, separação por cor e alinhamento, apelido, avatar e horário em cada balão. Mensagens formadas apenas por emojis são ampliadas.
+- A migração 0003 acrescenta somente o campo de avatar. As autorizações, chaves, salas e mensagens ainda válidas e as configurações de notificações são mantidas. Não apague dados do aplicativo.
+
+## Funcionalidades mantidas da V3
 
 - Responsável cadastra apelidos únicos e aprova uma vez cada aparelho (confere o código exibido na tela da criança).
 - Crianças entram pelo apelido na primeira vez. O aparelho fica autorizado; o acesso volta automaticamente nos próximos usos.
@@ -13,7 +20,7 @@ PWA em português para uma família e sua rede de amiguinhas autorizadas. Sem co
 
 ## Atualização
 
-**O arquivo INSTALACAO.md e o LEIA_PRIMEIRO.html acompanham este pacote.** A V3 está pré-configurada para os endereços e banco já usados neste projeto. Não crie outro repositório, Worker, D1 ou ADMIN_KEY.
+**O arquivo INSTALACAO.md e o LEIA_PRIMEIRO.html acompanham este pacote.** A V3.1 está pré-configurada para os endereços e banco já usados neste projeto. Não crie outro repositório, Worker, D1 ou ADMIN_KEY. Para quem já usa a V3, basta substituir arquivos, aplicar a migração 0003, publicar o Worker e fazer push para o GitHub. Não é necessário cadastrar ou autorizar novamente.
 
 ## Limitações e segurança
 
@@ -32,4 +39,4 @@ cd backend
 npm test
 ```
 
-Os testes cobrem SQL/migrações, autenticação, fluxo com 3 perfis, isolamento, revogação, expiração, criptografia e assinatura VAPID por simulação. Não substituem testes de entrega push/WebRTC nos dispositivos reais.
+Os testes cobrem SQL/migrações, autenticação, fluxo com 3 perfis, isolamento, revogação, expiração, criptografia e assinatura VAPID por simulação; além de migração sem perda de autorizações, validação de avatar, identificação visual das mensagens e lógica de inserção de emojis em DOM simulado. Não substituem testes de renderização, entrega push ou WebRTC nos dispositivos reais.
