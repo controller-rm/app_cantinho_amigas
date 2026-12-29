@@ -1,6 +1,15 @@
-# Cantinho das Amigas V3.1
+# Cantinho das Amigas V3.2
 
 PWA em português para uma família e sua rede de amiguinhas autorizadas. Sem conta de e-mail, sem GPT, sem telefone e sem link de sala para compartilhar.
+
+## Novidades da V3.2 — sons e chamadas
+
+- Confirmação sonora ao enviar mensagens, aviso distinto ao receber mensagens ou convite de conversa, toque repetido ao receber convite/chamada de vídeo e som de espera de quem está chamando.
+- Aviso de vídeo em primeiro plano com nome, avatar, Atender e Agora não.
+- Botão Som/Mudo no cabeçalho; a preferência de som do app fica guardada neste aparelho. Ao abrir o PWA, pode ser necessário tocar em Ativar som para liberar o áudio.
+- O toque para ao atender, recusar, cancelar, expirar ou ocultar o aplicativo. Durante uma videochamada, os efeitos de mensagem ficam suspensos.
+- O Web Push já existente continua funcionando com o som padrão das notificações do sistema, quando permitido. Um PWA não pode impor um toque nativo personalizado ou garantir que o telefone toque continuamente quando o app está fechado. Volume, modo silencioso, Não Perturbe e permissões continuam sob controle do celular; o botão Mudo controla apenas os efeitos do aplicativo.
+- Sem migração nova para quem já usa V3.1. O Worker inclui apenas metadados do último evento recebido para evitar alertas duplicados. Credenciais, avatares, conversas e chaves permanecem.
 
 ## Novidades da V3.1
 
@@ -20,7 +29,7 @@ PWA em português para uma família e sua rede de amiguinhas autorizadas. Sem co
 
 ## Atualização
 
-**O arquivo INSTALACAO.md e o LEIA_PRIMEIRO.html acompanham este pacote.** A V3.1 está pré-configurada para os endereços e banco já usados neste projeto. Não crie outro repositório, Worker, D1 ou ADMIN_KEY. Para quem já usa a V3, basta substituir arquivos, aplicar a migração 0003, publicar o Worker e fazer push para o GitHub. Não é necessário cadastrar ou autorizar novamente.
+**O arquivo INSTALACAO.md e o LEIA_PRIMEIRO.html acompanham este pacote.** A V3.2 está pré-configurada para os endereços e banco já usados neste projeto. Não crie outro repositório, Worker, D1 ou ADMIN_KEY. Para quem já usa V3.1, basta substituir arquivos, publicar o Worker e fazer push para o GitHub; não há nova migração. A V3.0 precisa da migração 0003 antes da publicação. Não é necessário cadastrar ou autorizar novamente.
 
 ## Limitações e segurança
 
@@ -39,4 +48,4 @@ cd backend
 npm test
 ```
 
-Os testes cobrem SQL/migrações, autenticação, fluxo com 3 perfis, isolamento, revogação, expiração, criptografia e assinatura VAPID por simulação; além de migração sem perda de autorizações, validação de avatar, identificação visual das mensagens e lógica de inserção de emojis em DOM simulado. Não substituem testes de renderização, entrega push ou WebRTC nos dispositivos reais.
+Os testes cobrem SQL/migrações, autenticação, fluxo com 3 perfis, isolamento, revogação, expiração, criptografia e assinatura VAPID por simulação; além de migração sem perda de autorizações, validação de avatar, identificação visual das mensagens e lógica de inserção de emojis em DOM simulado. Incluem também testes de lógica dos efeitos sonoros, liberação, expiração e deduplicação de eventos com áudio/temporizadores simulados. Não substituem testes de som audível, renderização, entrega push ou WebRTC nos dispositivos reais.

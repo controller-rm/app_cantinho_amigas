@@ -1,60 +1,64 @@
-# Atualizar da V3 para V3.1 — Cantinho das Amigas
+# Atualizar da V3.1 para V3.2 — Cantinho das Amigas
 
 ## O que muda?
 
-20 avatares de personagens, 60 emojis e chat infantil com mensagem em fonte 20 px, apelido e avatar de quem enviou, cores e lados diferentes. Os avatares são selecionados no próprio aplicativo e aparecem nos aparelhos autorizados.
+- Som suave de envio e som distinto de recebimento de mensagem.
+- Toque repetido ao receber convite de vídeo ou chamada, e toque de espera para quem está chamando.
+- Atender/Agora não em uma janela de chamada; botão Som/Mudo no cabeçalho.
+- Preferência do som guardada no próprio aparelho. A primeira interação na página, ou o botão Ativar som, libera a reprodução.
 
-**A atualização não altera as credenciais, o cadastro, as chaves de criptografia e as configurações de notificações existentes.** As salas e mensagens ainda dentro da validade são conservadas. Não exclua o aplicativo nem apague seus dados.
+**A atualização não altera autorizações, apelidos, avatares, conversas válidas, chaves de criptografia ou notificações. Não exclua o aplicativo nem limpe seus dados.**
 
 ## 1. Extrair
 
-O Flávio publicou a V3 na pasta C:\Cantinho_das_Amigas_V3_Atualizacao. Faça um backup dessa pasta e extraia **o conteúdo deste ZIP diretamente dentro da pasta existente**, aceitando substituir os arquivos. Preserve a pasta oculta .git. Não crie um repositório novo.
+Faça backup da pasta que você usa para publicar o app. Na instalação atual, C:\Cantinho_das_Amigas_V3_Atualizacao. Extraia o conteúdo do ZIP diretamente nela, substituindo arquivos. Preserve a pasta oculta .git.
 
-Confira se existe backend\migrations\0003_v31_avatars.sql. O arquivo contém somente a adição do campo de avatar. As migrações 0001 e 0002 são idênticas à versão anterior.
-
-## 2. Atualizar o Cloudflare
-
-Abra o PowerShell e execute uma linha de cada vez:
+## 2. Publicar o Worker do Cloudflare
 
 ```powershell
 cd C:\Cantinho_das_Amigas_V3_Atualizacao\backend
-npx --yes wrangler@4 d1 migrations apply DB --remote
 npx --yes wrangler@4 deploy
 ```
 
-Confirme a migração 0003 se solicitado. Se aparecer erro, pare e resolva antes de continuar.
+Se estiver usando V3.1, não há nova migração de banco. Se ainda estiver na V3.0, aplique as migrações existentes primeiro (npx --yes wrangler@4 d1 migrations apply DB --remote).
 
-O endereço do Worker, o ID do D1 e a origem do GitHub já estão configurados. Não repita a criação do ADMIN_KEY nem a geração da chave de notificações se elas já existem.
+Não recrie o ADMIN_KEY, o banco nem as chaves de Web Push.
 
-## 3. Fazer o push da V3.1
+## 3. Publicar no GitHub
 
 ```powershell
 cd ..
 git add docs backend README.md INSTALACAO.md LEIA_PRIMEIRO.html
 git status
-git commit -m "Cantinho das Amigas V3.1 - Avatares e emojis"
+git commit -m "Cantinho das Amigas V3.2 - Sons e chamadas"
 git push origin main
 ```
 
-Confirme que o git status lista os arquivos da versão, sem arquivos de senhas ou secrets. As alterações em docs serão publicadas no GitHub Pages. Não use git init nem git push --force.
+Confira que git status não mostra arquivos de senhas/segredos. Aguarde a publicação do GitHub Pages.
 
-## 4. Atualizar nos aparelhos
+## 4. Testar o som
 
-- Aguarde o GitHub Pages publicar a nova versão.
-- No computador, pressione Ctrl+F5 na página.
-- Nos aparelhos, com internet, feche e abra novamente o aplicativo. Se ainda aparecer a tela antiga, aguarde e repita. Não desinstale o PWA nem limpe os dados do navegador — isso pode exigir autorização novamente.
-- A criança toca em **Meu avatar** ou **Escolher** na tela inicial, escolhe um personagem e toca **Usar este avatar**.
-- Na conversa, toque 😊 à esquerda da caixa de texto para inserir emojis. O botão de envio continua à direita.
-- Teste com duas crianças: selecione avatares diferentes, mande uma mensagem de texto e outra somente com emojis. O nome e o personagem devem aparecer em cada balão. Teste também uma chamada.
+Abra novamente o app nos dois aparelhos com internet. Se a versão antiga permanecer, feche e reabra; no computador, Ctrl+F5. Não desinstale a PWA.
+
+Em cada aparelho:
+1. Toque em Ativar som no cabeçalho (se aparecer). Ajuste o volume de mídia do celular/ tablet.
+2. Envie uma mensagem: escute o som de confirmação de envio.
+3. Na amiguinha, mantenha o app aberto e aguarde o som de recebimento.
+4. Faça uma chamada de vídeo: quem chama ouve o toque de espera; quem recebe ouve o toque de chamada e vê Atender.
+5. Ao atender/recusar/cancelar, verifique que o toque para. Num primeiro convite de vídeo, após atender o convite ainda aparecerá a confirmação da chamada e do uso da câmera e microfone.
+6. Toque em Som para silenciar os efeitos do aplicativo; toque novamente para liberar.
+
+## Quando o aplicativo está fechado
+
+Com as notificações Web Push já configuradas e autorizadas, o celular pode emitir o seu som padrão de notificação. Confira nas configurações do aparelho se os avisos do Cantinho das Amigas estão permitidos, se o som das notificações está ligado, o volume adequado e se Não Perturbe/modo silencioso não estão bloqueando o aviso.
+
+O toque repetido personalizado ocorre apenas com o aplicativo aberto e o áudio liberado. Um app PWA não pode forçar o toque de telefone em segundo plano nem alterar o toque nativo. É possível ouvir ambos os avisos (o do app e o do sistema) quando o app está aberto e o push é entregue. O controle Som/Mudo silencia somente os efeitos internos; os avisos do sistema são controlados pelo próprio celular.
+
+Android e iPhone/iPad têm regras de execução em segundo plano diferentes. Em iPhone/iPad, para receber Web Push use o PWA instalado na Tela de Início em versão compatível, com autorização de notificações. Não há garantia de entrega imediata em segundo plano.
 
 ## Endereços (sem alteração)
 
-- Aplicativo: https://controller-rm.github.io/app_cantinho_amigas/
+- App: https://controller-rm.github.io/app_cantinho_amigas/
 - Área dos responsáveis: https://controller-rm.github.io/app_cantinho_amigas/admin.html
-- Worker: https://cantinho-das-amigas-api.controller-rm.workers.dev
 
-As autorizações existentes da V3 permanecem. A configuração não modifica o ADMIN_KEY, o token de cada aparelho nem os dados do Web Push. Os avatares são escolhas fixas, sem fotos ou upload de mídia.
-
-## Testes
-
-Na pasta backend, execute npm test (Node 22.13+). São 11 testes automatizados de servidor, migração, criptografia e lógica de interface usando DOM simulado. A interface e as notificações/videochamadas devem ser conferidas nos celulares.
+Testes locais: na pasta backend execute npm test. São testes automatizados de API, criptografia, estados de chamada, deduplicação e lógica de áudio/DOM simulada. Teste o volume, as permissões e o som físico nos celulares reais.

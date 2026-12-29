@@ -21,8 +21,8 @@ function fixture(){
  const nodes=new Map();const $=id=>{if(!nodes.has(id))nodes.set(id,new Node());return nodes.get(id);};
  const c=vm.createContext({document:{getElementById:$,createElement:t=>new Node(t),addEventListener(){},hidden:true},window:{addEventListener(){}},navigator:{},localStorage:{getItem(){return null;},setItem(){},removeItem(){}},TextEncoder,TextDecoder,crypto,btoa,atob,Uint8Array,console,setTimeout(){},clearTimeout(){},setInterval(){},requestAnimationFrame(){}});
  const read=p=>readFileSync(new URL("../../docs/"+p,import.meta.url),"utf8");
- vm.runInContext(read("common.js")+"\n"+read("app.js")+"\nglobalThis.exports={AVATARS,avatarData,createAvatar,renderAvatarOptions,messageRow,emojiOnly,buildEmojiGrid,insertEmoji,rememberEmojiSelection,setState:s=>{state=s;},selectAvatar:id=>{selectedAvatar=id;}};",c);
- return {...c.exports,$};
+ vm.runInContext(read("common.js")+"\n"+read("sounds.js")+"\n"+read("app.js")+"\nglobalThis.exports={AVATARS,avatarData,createAvatar,renderAvatarOptions,messageRow,emojiOnly,buildEmojiGrid,insertEmoji,rememberEmojiSelection,setState:s=>{state=s;},selectAvatar:id=>{selectedAvatar=id;},syncCallAlerts,setDevice:d=>{device=d;},sounds};",c);
+ return {...c.exports,$,document:c.document};
 }
 test("20 avatares distintos com opções selecionáveis e fallback",()=>{
  const {AVATARS,avatarData,createAvatar,renderAvatarOptions,selectAvatar,$}=fixture();
@@ -46,4 +46,13 @@ test("painel de emojis oferece 60 opções e insere no cursor sem ultrapassar li
  const groups=$("emoji-grid").children.filter(n=>n.className==="emoji-buttons");assert.equal(groups.flatMap(g=>g.children).length,60);
  const input=$("message");input.value="Oi Bia";input.selectionStart=input.selectionEnd=2;rememberEmojiSelection();insertEmoji("💜");assert.equal(input.value,"Oi💜 Bia");insertEmoji("😊");assert.equal(input.value,"Oi💜😊 Bia");
  input.value="x".repeat(1000);input.selectionStart=input.selectionEnd=1000;rememberEmojiSelection();insertEmoji("🎉");assert.equal(input.value.length,1000);
+});
+test("convite de vídeo abre aviso de chamada e mantém toque até convite desaparecer",()=>{
+ const {setDevice,setState,syncCallAlerts,sounds,$,document}=fixture();document.hidden=false;setDevice({profile:{id:"a"}});
+ const r={id:"r",status:"pending",invite_kind:"video",to_id:"a",other_name:"Bia",other_avatar:2,expires:Date.now()+30000};
+ setState({profile:{id:"a"},rooms:[r]});syncCallAlerts();
+ assert.equal($("video-invite-dialog").open,true);assert.equal($("video-invite-title").textContent,"Bia está chamando!");
+ assert.equal(sounds.ring.key,"invite:r");
+ setState({profile:{id:"a"},rooms:[{...r,status:"open"}]});syncCallAlerts();
+ assert.equal($("video-invite-dialog").open,false);assert.equal(sounds.ring,null);
 });

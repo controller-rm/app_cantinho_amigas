@@ -81,3 +81,15 @@
 }
 @media(max-width:355px){.avatar-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.v31-composer-wrap .composer input{font-size:16px}.emoji-buttons{grid-template-columns:repeat(5,1fr)}}
 @media(max-height:470px){.v3-chat{height:calc(100dvh - 110px);min-height:170px}.emoji-grid{max-height:90px}}
+
+/* V3.2 — controles de som e convite de vídeo em primeiro plano */
+.header-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0}
+.sound-toggle{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:750;color:#6945a4;background:#eee6fa;border:1px solid #e6daf5;padding:8px 11px;min-height:38px;border-radius:22px;white-space:nowrap}
+.sound-toggle[aria-pressed="false"]{background:#f0edf4;color:#776b86;border-color:#e7e0ee}
+.sound-help{display:flex;align-items:center;gap:12px;background:#fffaf1;border-color:#f1e4cf;margin-bottom:14px;padding:14px}
+.sound-help>span{font-size:27px;flex:none}.sound-help strong{font-size:15px;display:block;color:#5d437e}.sound-help p{font-size:13px;color:var(--muted);margin-top:3px}
+.call-invite-dialog{text-align:center}.call-invite-dialog #video-invite-avatar{margin:0 auto 14px;width:86px;height:86px;font-size:48px}
+.call-invite-indicator{font-size:13px;font-weight:750;color:#8153c6;margin-bottom:8px}.call-invite-dialog h2{font-size:25px}
+@media(max-width:520px){.v3-header{padding:12px 13px;gap:8px}.header-controls{gap:5px}.header-controls .connection{font-size:11px;min-height:29px;padding:5px 9px}.sound-toggle{min-height:36px;padding:7px 9px;font-size:12px}.sound-help{gap:8px;padding:11px}.sound-help>span{font-size:22px}.sound-help strong{font-size:14px}.sound-help p{font-size:12px}.sound-help .button{font-size:12px;padding:10px;min-height:42px}}
+@media(max-width:350px){.header-controls{max-width:135px}.sound-toggle{min-height:30px}.header-controls .connection{font-size:10px;padding:4px 8px}}
+.call-sound-control{display:block;margin:15px auto 0;padding:8px 14px;border-radius:12px;background:#f0eafa}

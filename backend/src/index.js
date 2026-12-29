@@ -188,7 +188,7 @@ function otherId(room,uid){return room.from_id===uid?room.to_id:room.from_id;}
 async function closeRoom(db,id){await db.batch([db.prepare("DELETE FROM v3_events WHERE room_id=?").bind(id),db.prepare("DELETE FROM v3_reads WHERE room_id=?").bind(id),db.prepare("DELETE FROM v3_rooms WHERE id=?").bind(id)]);}
 async function state(db,u,now,cursor){
  const {results:contacts}=await db.prepare("SELECT id,nickname,avatar,token_hash IS NOT NULL AS linked,last_seen FROM v3_profiles WHERE id<>? AND enabled=1 ORDER BY nickname_key").bind(u.id).all();
- const {results:rooms}=await db.prepare("SELECT r.id,r.from_id,r.to_id,r.status,r.invite_kind,r.created_at,r.expires,p.id AS other_id,p.nickname AS other_name,p.avatar AS other_avatar,p.public_key AS other_key,p.last_seen AS other_seen,(SELECT COUNT(*) FROM v3_events e WHERE e.room_id=r.id AND e.sender_id<>? AND e.kind='message' AND e.id>COALESCE((SELECT last_id FROM v3_reads WHERE room_id=r.id AND profile_id=?),0)) AS unread FROM v3_rooms r JOIN v3_profiles p ON p.id=CASE WHEN r.from_id=? THEN r.to_id ELSE r.from_id END WHERE (r.from_id=? OR r.to_id=?) AND r.expires>? AND p.enabled=1 ORDER BY r.created_at DESC").bind(u.id,u.id,u.id,u.id,u.id,now).all();
+ const {results:rooms}=await db.prepare("SELECT r.id,r.from_id,r.to_id,r.status,r.invite_kind,r.created_at,r.expires,p.id AS other_id,p.nickname AS other_name,p.avatar AS other_avatar,p.public_key AS other_key,p.last_seen AS other_seen,COALESCE((SELECT MAX(e.id) FROM v3_events e WHERE e.room_id=r.id AND e.kind='message' AND e.sender_id=p.id),0) AS latest_incoming_id,(SELECT COUNT(*) FROM v3_events e WHERE e.room_id=r.id AND e.sender_id<>? AND e.kind='message' AND e.id>COALESCE((SELECT last_id FROM v3_reads WHERE room_id=r.id AND profile_id=?),0)) AS unread FROM v3_rooms r JOIN v3_profiles p ON p.id=CASE WHEN r.from_id=? THEN r.to_id ELSE r.from_id END WHERE (r.from_id=? OR r.to_id=?) AND r.expires>? AND p.enabled=1 ORDER BY r.created_at DESC").bind(u.id,u.id,u.id,u.id,u.id,now).all();
  const {results:signals}=await db.prepare("SELECT e.id,e.room_id,e.sender_id,e.body,e.created_at FROM v3_events e JOIN v3_rooms r ON r.id=e.room_id WHERE (r.from_id=? OR r.to_id=?) AND r.status='open' AND r.expires>? AND e.kind='signal' AND e.sender_id<>? AND e.id>? AND e.created_at>? ORDER BY e.id LIMIT 160").bind(u.id,u.id,now,u.id,cursor,now-120000).all();
  return {profile:{id:u.id,nickname:u.nickname,avatar:u.avatar??null},contacts:contacts.map(x=>({id:x.id,nickname:x.nickname,avatar:x.avatar??null,linked:!!x.linked,online:!!x.linked&&now-(x.last_seen||0)<35000})),rooms:rooms.map(r=>({...r,other_online:now-(r.other_seen||0)<35000})),signals};
 }
@@ -200,7 +200,7 @@ async function action(req,env,ctx,b,now){
  const db=env.DB;
  if(typeof b.action!=="string")throw safe("Operação inválida.");
  if(b.action.startsWith("admin-"))return adminAction(req,env,b,now);
- if(b.action==="health")return {ok:true,version:"3.1.0"};
+ if(b.action==="health")return {ok:true,version:"3.2.0"};
  if(b.action==="request-access")return loginRequest(req,env,b,now);
  if(b.action==="request-status")return requestStatus(req,env,b,now);
  const u=await user(req,env,now);
