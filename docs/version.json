@@ -1,0 +1,18 @@
+{
+  "version": "3.3.0",
+  "files": {
+    "index.html": "3ca8afd156a9d39ed1a757fad13ede838cb645bd2fa4d3b33e92faa3698e4eb6",
+    "admin.html": "d96f2fceebf941a93d07c3561e38ef474a03a4ef41bbb9c82c3fd131c4b81981",
+    "style.css": "616291981c02e373def157134f1671361e16390d79a297662df2ee036ab0eba0",
+    "common.js": "93937ad3933a2d4efcdd4f329a73ea4615b9c384d1517d22a0e1e09d9aa09fc6",
+    "app.js": "01faaf4f7a70d6434dbc121699056d31a8302e804662b9353f0aca046ce7b8db",
+    "sounds.js": "1db53be98a59e2e44c032084afb86a21d3482659895f471c800cf615f45ee0bf",
+    "updater.js": "3fbdb96cab1dd4d81e7399b553056034fd42f56b5cee6bbde22db8bc7d8a9841",
+    "admin.js": "3b62c056469faa22d5989e362581230f77cdc7248b9b54cadb140caa9c72a0c2",
+    "config.js": "beba4e5bd06a6b3ac4f392c7162b0a7927df2f71cc6438d7a6481e6709b65f51",
+    "manifest.webmanifest": "ffcb7f9eb58b27e4367a220286a34d0f4630abe92045a235d773dd2036595f59",
+    "icon-192.png": "4fb2ffe06c635531790eb8077f59d1eaaad9ad5a8514499560a7724ade81fc4e",
+    "icon-512.png": "ebc00d3e388e83ff1e07e4b6a72bce317b450a7b5b3bc33697adfc0cc732919b",
+    "icon-maskable.png": "0a572a1f8221a81dcdb6f3149a2176832f26e5c0cfff2bb173c174e98ca0513d"
+  }
+}

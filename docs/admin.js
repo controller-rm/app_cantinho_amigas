@@ -41,3 +41,5 @@ $("close-all").onclick=async()=>{if(confirm("Encerrar todas as conversas e apaga
 if(session)refresh();else signedIn(false);
 setInterval(()=>{if(!document.hidden)refresh();},4000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh();});
+
+if(typeof initAmigasUpdater==="function")initAmigasUpdater({canReload:()=>!busy});

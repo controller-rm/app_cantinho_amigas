@@ -19,9 +19,9 @@ function fixture(){
   setRangeText(text,start,end){this.value=this.value.slice(0,start)+text+this.value.slice(end);this.selectionStart=this.selectionEnd=start+text.length;}
  }
  const nodes=new Map();const $=id=>{if(!nodes.has(id))nodes.set(id,new Node());return nodes.get(id);};
- const c=vm.createContext({document:{getElementById:$,createElement:t=>new Node(t),addEventListener(){},hidden:true},window:{addEventListener(){}},navigator:{},localStorage:{getItem(){return null;},setItem(){},removeItem(){}},TextEncoder,TextDecoder,crypto,btoa,atob,Uint8Array,console,setTimeout(){},clearTimeout(){},setInterval(){},requestAnimationFrame(){}});
+ const c=vm.createContext({document:{getElementById:$,createElement:t=>new Node(t),addEventListener(){},hidden:true},window:{addEventListener(){}},location:{href:"https://controller-rm.github.io/app_cantinho_amigas/"},URL,history:{replaceState(){}},navigator:{},localStorage:{getItem(){return null;},setItem(){},removeItem(){}},TextEncoder,TextDecoder,crypto,btoa,atob,Uint8Array,console,setTimeout(){},clearTimeout(){},setInterval(){},requestAnimationFrame(){}});
  const read=p=>readFileSync(new URL("../../docs/"+p,import.meta.url),"utf8");
- vm.runInContext(read("common.js")+"\n"+read("sounds.js")+"\n"+read("app.js")+"\nglobalThis.exports={AVATARS,avatarData,createAvatar,renderAvatarOptions,messageRow,emojiOnly,buildEmojiGrid,insertEmoji,rememberEmojiSelection,setState:s=>{state=s;},selectAvatar:id=>{selectedAvatar=id;},syncCallAlerts,setDevice:d=>{device=d;},sounds};",c);
+ vm.runInContext(read("common.js")+"\n"+read("sounds.js")+"\n"+read("updater.js")+"\n"+read("app.js")+"\nglobalThis.exports={AVATARS,avatarData,createAvatar,renderAvatarOptions,messageRow,emojiOnly,buildEmojiGrid,insertEmoji,rememberEmojiSelection,setState:s=>{state=s;},selectAvatar:id=>{selectedAvatar=id;},syncCallAlerts,setDevice:d=>{device=d;},sounds};",c);
  return {...c.exports,$,document:c.document};
 }
 test("20 avatares distintos com opções selecionáveis e fallback",()=>{

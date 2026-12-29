@@ -1,64 +1,68 @@
-# Atualizar da V3.1 para V3.2 — Cantinho das Amigas
+# Cantinho das Amigas V3.3 — atualização no iPhone e demais aparelhos
 
-## O que muda?
+## O que mudou
 
-- Som suave de envio e som distinto de recebimento de mensagem.
-- Toque repetido ao receber convite de vídeo ou chamada, e toque de espera para quem está chamando.
-- Atender/Agora não em uma janela de chamada; botão Som/Mudo no cabeçalho.
-- Preferência do som guardada no próprio aparelho. A primeira interação na página, ou o botão Ativar som, libera a reprodução.
+Botão Atualizar aplicativo, número da versão instalada, verificação periódica da publicação e atualização manual sem limpar as autorizações/avatares. O aplicativo verifica se todos os arquivos da nova versão correspondem ao manifesto de integridade antes de ativar o novo service worker. Se estiver sem internet ou a publicação estiver incompleta, tente mais tarde.
 
-**A atualização não altera autorizações, apelidos, avatares, conversas válidas, chaves de criptografia ou notificações. Não exclua o aplicativo nem limpe seus dados.**
+A API Cloudflare permanece V3.2.0. **Para quem já usa a V3.2, esta versão só requer push no GitHub: não é necessário atualizar o Worker, aplicar migração ou recriar chaves.**
 
 ## 1. Extrair
 
-Faça backup da pasta que você usa para publicar o app. Na instalação atual, C:\Cantinho_das_Amigas_V3_Atualizacao. Extraia o conteúdo do ZIP diretamente nela, substituindo arquivos. Preserve a pasta oculta .git.
+Faça backup da pasta que contém o Git já vinculado. Na instalação em uso: C:\Cantinho_das_Amigas_V3_Atualizacao. Extraia o ZIP diretamente dentro dela, substituindo os arquivos, preservando a pasta .git. O pacote inclui docs/version.json, os arquivos da V3.3 e .gitattributes, para garantir as mesmas quebras de linha e hashes na publicação.
 
-## 2. Publicar o Worker do Cloudflare
+## 2. Publicar no GitHub
 
-```powershell
-cd C:\Cantinho_das_Amigas_V3_Atualizacao\backend
-npx --yes wrangler@4 deploy
-```
-
-Se estiver usando V3.1, não há nova migração de banco. Se ainda estiver na V3.0, aplique as migrações existentes primeiro (npx --yes wrangler@4 d1 migrations apply DB --remote).
-
-Não recrie o ADMIN_KEY, o banco nem as chaves de Web Push.
-
-## 3. Publicar no GitHub
+No PowerShell, execute:
 
 ```powershell
-cd ..
-git add docs backend README.md INSTALACAO.md LEIA_PRIMEIRO.html
+cd C:\Cantinho_das_Amigas_V3_Atualizacao
+git add docs backend README.md INSTALACAO.md LEIA_PRIMEIRO.html .gitattributes
 git status
-git commit -m "Cantinho das Amigas V3.2 - Sons e chamadas"
+git commit -m "Cantinho das Amigas V3.3 - Atualizacao do aplicativo"
 git push origin main
 ```
 
-Confira que git status não mostra arquivos de senhas/segredos. Aguarde a publicação do GitHub Pages.
+Confira se não aparecem arquivos de segredos. Aguarde o GitHub Pages publicar a nova versão. Se você estiver usando uma versão anterior à 3.2, atualize também o backend conforme as instruções anteriores, pois a V3.3 utiliza a API V3.2.
 
-## 4. Testar o som
+## 3. Primeira atualização no iPhone (da V3.2 para V3.3)
 
-Abra novamente o app nos dois aparelhos com internet. Se a versão antiga permanecer, feche e reabra; no computador, Ctrl+F5. Não desinstale a PWA.
+O botão só aparece depois de a V3.3 carregar pela primeira vez.
 
-Em cada aparelho:
-1. Toque em Ativar som no cabeçalho (se aparecer). Ajuste o volume de mídia do celular/ tablet.
-2. Envie uma mensagem: escute o som de confirmação de envio.
-3. Na amiguinha, mantenha o app aberto e aguarde o som de recebimento.
-4. Faça uma chamada de vídeo: quem chama ouve o toque de espera; quem recebe ouve o toque de chamada e vê Atender.
-5. Ao atender/recusar/cancelar, verifique que o toque para. Num primeiro convite de vídeo, após atender o convite ainda aparecerá a confirmação da chamada e do uso da câmera e microfone.
-6. Toque em Som para silenciar os efeitos do aplicativo; toque novamente para liberar.
+1. Com internet, abra o Cantinho pelo ícone instalado na Tela de Início.
+2. Toque na própria marca **Cantinho das Amigas** no cabeçalho. Ela navega novamente para a página inicial e tenta obter os arquivos publicados.
+3. Caso não mude, feche completamente o app (abra o seletor de aplicativos do iPhone e deslize a janela para cima) e abra novamente.
+4. Pode ser necessário aguardar um pouco após a publicação do GitHub Pages. Repita o processo.
+5. Assim que aparecer **Versão 3.3.0** e o botão Atualizar aplicativo, a primeira atualização foi recebida.
 
-## Quando o aplicativo está fechado
+**Não remova o ícone do app nem apague os dados de sites no Safari.** Isso pode exigir nova autorização. Abrir o link em uma aba comum do Safari não é equivalente a atualizar a instalação da Tela de Início e pode ter dados/autorizações diferentes.
 
-Com as notificações Web Push já configuradas e autorizadas, o celular pode emitir o seu som padrão de notificação. Confira nas configurações do aparelho se os avisos do Cantinho das Amigas estão permitidos, se o som das notificações está ligado, o volume adequado e se Não Perturbe/modo silencioso não estão bloqueando o aviso.
+## 4. Próximas versões
 
-O toque repetido personalizado ocorre apenas com o aplicativo aberto e o áudio liberado. Um app PWA não pode forçar o toque de telefone em segundo plano nem alterar o toque nativo. É possível ouvir ambos os avisos (o do app e o do sistema) quando o app está aberto e o push é entregue. O controle Som/Mudo silencia somente os efeitos internos; os avisos do sistema são controlados pelo próprio celular.
+Na tela inicial, veja a versão instalada. Ao publicar uma versão mais recente, aparecerá Nova versão disponível. Toque Atualizar agora e aguarde; a tela recarrega na nova versão depois de verificar a instalação. Também pode tocar Atualizar aplicativo a qualquer momento para verificar.
 
-Android e iPhone/iPad têm regras de execução em segundo plano diferentes. Em iPhone/iPad, para receber Web Push use o PWA instalado na Tela de Início em versão compatível, com autorização de notificações. Não há garantia de entrega imediata em segundo plano.
+- Sem internet: aparece uma mensagem para tentar novamente.
+- Publicação ainda não consistente: aguarde alguns instantes e tente de novo.
+- Durante uma chamada: o app não força a recarga; encerre a chamada primeiro.
+- O número mostrado corresponde à interface executada, não à versão do Worker da API. Credenciais, avatares, autorizações, preferências de sons e notificações permanecem no mesmo aparelho.
 
-## Endereços (sem alteração)
+## 5. Preparação de uma versão futura (para o desenvolvedor)
 
-- App: https://controller-rm.github.io/app_cantinho_amigas/
-- Área dos responsáveis: https://controller-rm.github.io/app_cantinho_amigas/admin.html
+Depois de editar os arquivos da interface, escolha um número superior ao atual, por exemplo 3.4.0. Execute a partir da raiz:
 
-Testes locais: na pasta backend execute npm test. São testes automatizados de API, criptografia, estados de chamada, deduplicação e lógica de áudio/DOM simulada. Teste o volume, as permissões e o som físico nos celulares reais.
+```powershell
+node backend/scripts/preparar-versao.mjs 3.4.0
+cd backend
+npm test
+cd ..
+```
+
+O script atualiza a versão no HTML, service worker e updater, as referências aos assets e gera docs/version.json com os hashes SHA-256. O manifesto não deve ser editado manualmente, pois qualquer alteração nos arquivos após sua geração pode impedir a instalação. Se alterar docs/config.js ou outro arquivo, gere o manifesto novamente ANTES do commit; em uma publicação já concluída, incremente o número de versão para evitar misturar releases.
+
+Publique todos os arquivos juntos, mantendo .nojekyll e .gitattributes. Não altere o ID do manifest PWA, o escopo ou URLs das páginas. A V3.3 não modifica o backend.
+
+## Testes
+
+Foram realizados 25 testes automatizados de API, lógica de interface, som e atualização, inclusive verificação de arquivos atrasados, versão ativa, falta de internet e bloqueio de atualização em chamada. São testes simulados de service worker/DOM; confirme também no iPhone real.
+
+Aplicativo: https://controller-rm.github.io/app_cantinho_amigas/
+Área dos responsáveis: https://controller-rm.github.io/app_cantinho_amigas/admin.html

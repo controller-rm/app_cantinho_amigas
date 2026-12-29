@@ -1,0 +1,7 @@
+# Hashes de publicação da PWA: manter bytes de texto iguais no GitHub Pages.
+docs/*.html text eol=lf
+docs/*.js text eol=lf
+docs/*.css text eol=lf
+docs/*.json text eol=lf
+docs/*.webmanifest text eol=lf
+docs/*.png -text

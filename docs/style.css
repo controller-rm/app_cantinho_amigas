@@ -93,3 +93,15 @@
 @media(max-width:520px){.v3-header{padding:12px 13px;gap:8px}.header-controls{gap:5px}.header-controls .connection{font-size:11px;min-height:29px;padding:5px 9px}.sound-toggle{min-height:36px;padding:7px 9px;font-size:12px}.sound-help{gap:8px;padding:11px}.sound-help>span{font-size:22px}.sound-help strong{font-size:14px}.sound-help p{font-size:12px}.sound-help .button{font-size:12px;padding:10px;min-height:42px}}
 @media(max-width:350px){.header-controls{max-width:135px}.sound-toggle{min-height:30px}.header-controls .connection{font-size:10px;padding:4px 8px}}
 .call-sound-control{display:block;margin:15px auto 0;padding:8px 14px;border-radius:12px;background:#f0eafa}
+
+/* V3.3: atualização sem desinstalar ou apagar os dados do aparelho. */
+.app-update{display:flex;align-items:center;gap:11px;background:#fff;border:1px solid #e8e0f2;border-radius:15px;padding:12px 14px;margin:0 0 19px;box-shadow:0 4px 12px #52337c08}
+.app-update-icon{font-size:28px;line-height:1;display:grid;place-items:center;flex:none;width:40px;height:40px;background:#eee6fb;border-radius:12px;color:#8053c6;font-weight:750}
+.app-update strong{display:block;font-size:14px;color:#60418e}
+.app-update p{font-size:12px;line-height:1.35;margin-top:3px;color:var(--muted);overflow-wrap:anywhere}
+.app-update p[data-state="available"]{color:#7549b5;font-weight:700}
+.app-update p[data-state="ok"]{color:#387b50}
+.app-update .button{min-height:42px;font-size:13px;white-space:nowrap;padding:10px 13px}
+.app-update .button:disabled{opacity:.65}
+@media(max-width:520px){.app-update{gap:8px;padding:10px;margin-bottom:15px}.app-update-icon{width:34px;height:34px;font-size:24px}.app-update strong{font-size:13px}.app-update p{font-size:11px}.app-update .button{font-size:12px;padding:10px 9px}}
+@media(max-width:345px){.app-update{flex-wrap:wrap}.app-update .button{width:100%}}

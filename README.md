@@ -1,6 +1,15 @@
-# Cantinho das Amigas V3.2
+# Cantinho das Amigas V3.3
 
 PWA em português para uma família e sua rede de amiguinhas autorizadas. Sem conta de e-mail, sem GPT, sem telefone e sem link de sala para compartilhar.
+
+## Novidades da V3.3 — atualização do aplicativo
+
+- Controle **Atualizar aplicativo** na tela inicial e no painel, com versão instalada e indicação da nova publicação.
+- O PWA consulta a versão publicada sem cache, atualiza o service worker e aguarda a versão nova estar ativa antes de recarregar.
+- Manifesto SHA-256 garante que os 13 arquivos da interface correspondam à mesma publicação. Instalação incompleta ou arquivo antigo impede ativar a nova versão. As versões completas ficam disponíveis no cache de assets.
+- Não remove a instalação, não limpa credenciais ou outros dados locais, não altera o escopo da PWA nem a inscrição de notificações. Não força recarga durante chamadas.
+- Para quem já usa V3.2, basta publicar no GitHub Pages; API V3.2 e banco permanecem.
+- Nas próximas versões, depois de editar os arquivos, execute `node backend/scripts/preparar-versao.mjs 3.4.0` (ou outro número superior) para gerar o manifesto e as referências. Não altere os arquivos da interface depois de gerar o manifesto sem repetir a preparação.
 
 ## Novidades da V3.2 — sons e chamadas
 
@@ -29,7 +38,7 @@ PWA em português para uma família e sua rede de amiguinhas autorizadas. Sem co
 
 ## Atualização
 
-**O arquivo INSTALACAO.md e o LEIA_PRIMEIRO.html acompanham este pacote.** A V3.2 está pré-configurada para os endereços e banco já usados neste projeto. Não crie outro repositório, Worker, D1 ou ADMIN_KEY. Para quem já usa V3.1, basta substituir arquivos, publicar o Worker e fazer push para o GitHub; não há nova migração. A V3.0 precisa da migração 0003 antes da publicação. Não é necessário cadastrar ou autorizar novamente.
+**O arquivo INSTALACAO.md e o LEIA_PRIMEIRO.html acompanham este pacote.** A V3.3 está pré-configurada para os endereços e banco já usados neste projeto. Não crie outro repositório, Worker, D1 ou ADMIN_KEY. Para quem já usa V3.2, basta substituir arquivos e fazer push para o GitHub; não há nova migração nem atualização do Worker. A V3.0 precisa da migração 0003 antes da publicação. Não é necessário cadastrar ou autorizar novamente.
 
 ## Limitações e segurança
 
